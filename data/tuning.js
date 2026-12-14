@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/tuning_v0.7.json（修改時間 2026-12-07T15:32:37.693Z）；產生於 2026-12-07T22:26:58.963Z
+/* 自動產生，請勿手改。來源：design/tuning_v0.7.json（修改時間 2026-12-07T23:31:42.409Z）；產生於 2026-12-08T00:30:20.054Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.tuning = {
@@ -6,7 +6,7 @@ window.DESIGN.tuning = {
  "id": "tuning_v0.7",
  "title": "小吉三消：難度與經濟可調參數（主設定檔）v0.7（方案 B 定案）",
  "notes": [
-  "v0.7.6 補齊原型 text.noKey 畫面字（不改逐步開放）。v0.7.12（2026-12-07）：連續崩塌加強：畫面與小吉反應 L1 起（cascadeFx）；獎勵預設方案 A＝L20 起連 3 段心情 +1 格、4 段以上再多一份零食（cascadeBonus，待木耳決定）；防連鎖 0.8 不改。 | v0.7.11（2026-12-07）：回覆 UIUX v0.9.2 §15.7：wf09c 保留回想鈕；沒有院子物品時連客廳標籤也不畫；衣服超過 4 件用小店翻頁箭頭；新增 room.wardrobeEmpty；院子畫面有小吉。 | v0.7.10（2026-12-07）：回覆 UIUX v0.9.1 §15.6：果醬點擊播 B23tap、L30 後第一次進小店停在小物分頁、衣服一次一件、第一章家裡只有主鈕進小店、提示不建議果醬換法；補房間小標與院子看法；更正 copyRules「元氣便當」為 4 字。 | v0.7.9（2026-12-07）：對照工程實測（BOT_SIM_v0.7.md）找出落差主因＝比較的是「含線消的模擬」對「還沒有線消的原型」；把 L17–L30 十關每步消耗再壓一點，使「沒有線消」也不尖峰，並新增 practiceTopUps 存檔欄位。 | v0.7.8（2026-12-07）：回覆 UIUX v0.9 §15.5：L30 後主鈕 home.visitShop、字數規則（空白不算、標點要算）、格子文案須真實、教學佇列、盤面新元素（落葉／線消／果醬）納入模擬。 | v0.7.7 定稿（使用者 2026-12-06 已選）：長久好物每樣直接送（不試用、不在小店賣）；小店改賣出門用品＋小吉的小物（L30 起）；金幣前期少給；其餘維持 v0.7.5。 | v0.7.5 功能逐步開放（使用者 2026-12-06 已定）：一次只開一樣新東西，道具由劇情帶出；開放順序見 unlock。v0.7.4 第 9 份「買下」鈕移除。v0.7.3 對齊 UIUX v0.8.2。v0.7 方案 B：體力或心情任一歸零就停關。尚未給工程套用。",
+  "v0.7.6 補齊原型 text.noKey 畫面字（不改逐步開放）。v0.7.14（2026-12-08）：減少動態效果時第 4 段以上外框描邊改不透明（cascadeFx.values.reduceMotion.frameGlowOutlineOpacity 0.55→1.0；依 UIUX v0.9.5a）。 | v0.7.13（2026-12-08）：連續崩塌獎勵已定（木耳經雪月轉達）：方案 A，L20 起；cascadeFx 新增數值欄位 values。 | v0.7.12（2026-12-07）：連續崩塌加強：畫面與小吉反應 L1 起（cascadeFx）；獎勵預設方案 A＝L20 起連 3 段心情 +1 格、4 段以上再多一份零食（cascadeBonus，待木耳決定）；防連鎖 0.8 不改。 | v0.7.11（2026-12-07）：回覆 UIUX v0.9.2 §15.7：wf09c 保留回想鈕；沒有院子物品時連客廳標籤也不畫；衣服超過 4 件用小店翻頁箭頭；新增 room.wardrobeEmpty；院子畫面有小吉。 | v0.7.10（2026-12-07）：回覆 UIUX v0.9.1 §15.6：果醬點擊播 B23tap、L30 後第一次進小店停在小物分頁、衣服一次一件、第一章家裡只有主鈕進小店、提示不建議果醬換法；補房間小標與院子看法；更正 copyRules「元氣便當」為 4 字。 | v0.7.9（2026-12-07）：對照工程實測（BOT_SIM_v0.7.md）找出落差主因＝比較的是「含線消的模擬」對「還沒有線消的原型」；把 L17–L30 十關每步消耗再壓一點，使「沒有線消」也不尖峰，並新增 practiceTopUps 存檔欄位。 | v0.7.8（2026-12-07）：回覆 UIUX v0.9 §15.5：L30 後主鈕 home.visitShop、字數規則（空白不算、標點要算）、格子文案須真實、教學佇列、盤面新元素（落葉／線消／果醬）納入模擬。 | v0.7.7 定稿（使用者 2026-12-06 已選）：長久好物每樣直接送（不試用、不在小店賣）；小店改賣出門用品＋小吉的小物（L30 起）；金幣前期少給；其餘維持 v0.7.5。 | v0.7.5 功能逐步開放（使用者 2026-12-06 已定）：一次只開一樣新東西，道具由劇情帶出；開放順序見 unlock。v0.7.4 第 9 份「買下」鈕移除。v0.7.3 對齊 UIUX v0.8.2。v0.7 方案 B：體力或心情任一歸零就停關。尚未給工程套用。",
   "以 tuning_v0.6.json 為底；uiCopy 已擴充（v0.7 由遊戲企劃維護），copyRules 加了 {n}、{item} 占位符。",
   "三層架構：關內每關滿格開始、永久成長（有 cap）、關前道具（金幣或零食買，停關只用掉這次帶的）。第一階段沒有真錢。",
   "數值依 design/sim/sim_v07.py（照原型 engine.js／game.js 實際消除與連鎖邏輯）每關 500 局模擬調整。",
@@ -977,7 +977,7 @@ window.DESIGN.tuning = {
     "B11": "L11 開始（資訊型）",
     "B14": "L14 開始（資訊型）",
     "B17": "L17 開始（資訊型）",
-    "B20": "L20 起第一次出現 3 段以上連續崩塌、心情格補上之後（提醒型 8 秒；只教一次；L20 開局不先講）【v0.7.12 預設，待木耳決定】",
+    "B20": "L20 起第一次出現 3 段以上連續崩塌、心情格補上之後（提醒型 8 秒；只教一次；L20 開局不先講）【已定 2026-12-08】",
     "B23": "L23 開始（資訊型）",
     "B23tap": "按到或拖到果醬格（提醒型；該格晃一下，不扣步數）",
     "B26": "L26 開始（資訊型）",
@@ -2802,8 +2802,24 @@ window.DESIGN.tuning = {
    "step": 1
   }
  },
- "version": "0.7.12",
+ "version": "0.7.14",
  "changelog": [
+  {
+   "version": "0.7.14",
+   "date": "2026-12-08",
+   "summary": [
+    "無障礙修正（UIUX v0.9.5a）：減少動態效果時，第 4 段以上的棋盤外框描邊 #A86B12 從 0.55 改成 1.0（不透明）：0.55 只有 2.1:1，低於非文字元件需要的 3:1；不透明 4.15:1。欄位 cascadeFx.values.reduceMotion.frameGlowOutlineOpacity。一般版的外框暖光 #FFE28C 0.55 不變。"
+   ]
+  },
+  {
+   "version": "0.7.13",
+   "date": "2026-12-08",
+   "summary": [
+    "連續崩塌獎勵定案（木耳經雪月轉達，2026-12-08）：方案 A，L20 起。連 3 段＝心情 +1 格（+20）；連 4 段以上＝心情 +1 格＋本關獎勵零食 +1（每關最多 2）；一步只看最高段、只給一次；不加金幣。數值與 v0.7.12 預設相同，沒有改。cascadeBonus.status、unlock.boardElements L020、boardElementDefs.cascadeBonus、tutorial.B20 的 when 都改成【已定 2026-12-08】。",
+    "cascadeFx 新增數值欄位 values：每段的光（顏色、透明度、暖褐描邊、亮／停／淡秒數）、粒子數與秒數、方塊彈跳 pt 與秒數、小吉動作、泡泡秒數、第 4 段外框光與 0.6 秒淡出、獎勵飛行（愛心 3 顆 0.6 秒、零食 0.8＋0.5 秒）、上限（亮暗 <1 次／秒、同時粒子 ≤40、彈跳 ≤6 pt）、減少動態效果各值。原本的文字說明保留。",
+    "採用 iOS 假設：每一波「找三連 → 消除 → 落下補進」算一段；洗牌、開局整理不算。iOS 的方案 B 是工程自己的解讀，方案 A 已定，不再討論。iOS 實測 BOT_SIM_v0.7.12.md：全部在正常起伏內。"
+   ]
+  },
   {
    "version": "0.7.12",
    "date": "2026-12-07",
@@ -2949,10 +2965,10 @@ window.DESIGN.tuning = {
   "notes": "refillNoMatchChance：落下補進的新方塊若會立刻和旁邊連成 3 個，依此機率改成不會連的顏色（仍照生成權重挑）。goalWeight／rewardWeight：第 2 波以後（連鎖）消掉的格子計入目標／換算的權重；1.0＝看到消掉的都算（建議維持，媽媽看得懂）。v0.7.12：refillNoMatchChanceInChain＝已經連到第 2 段之後，那一波補進的方塊改用這個機率（null＝同 refillNoMatchChance，不另外處理）。本版維持 null、0.8 不改：模擬量到一般玩家 L11 起每局（每次出門）約有 2 段 3–5 次、3 段 1.3–2 次、4 段以上 1–1.5 次，連鎖本來就看得到（見 core-loop §V.12）；放寬會讓 L6–L10 也變簡單（已定的難度不能動），只留這個開關給試玩後再用。"
  },
  "cascadeBonus": {
-  "status": "【v0.7.12 預設＝方案 A，待木耳決定】方案 A／B／C 見 options；工程可先把讀表與觸發做好，數值以這裡為準。",
+  "status": "【已定 2026-12-08，木耳經雪月轉達】方案 A，L20 起：連 3 段＝心情 +1 格（+20）；連 4 段以上＝心情 +1 格（+20）＋本關獎勵零食 +1（每關最多 2 份）；一步只看最高段、只給一次；不加金幣。比較過的方案 B／C 見 options（不採用）。",
   "enabled": true,
   "fromLevel": 20,
-  "depthDefinition": "一次交換之後：第 1 次消除＝第 1 段；方塊落下補進後自己又消掉＝第 2 段，再消＝第 3 段…。只算同一步之內；洗牌、開局整理不算。線消、果醬擦掉都照常算在那一段裡。",
+  "depthDefinition": "【v0.7.13 採用 iOS 假設】每一波「找三連 → 消除 → 落下補進」算一段。一次交換之後：第 1 次消除＝第 1 段；方塊落下補進後自己又消掉＝第 2 段，再消＝第 3 段…。只算同一步之內；洗牌、開局整理不算。線消、果醬擦掉都照常算在那一段裡。",
   "perMove": "一步只看達到的最高段、只給一次（不是每段都給）。",
   "tiers": [
    {
@@ -2981,7 +2997,7 @@ window.DESIGN.tuning = {
    "when": "L20 起第一次出現 3 段以上、心情格補上之後（提醒型 8 秒，只一次；排隊照 unlock.tutorialQueue 的 otherRemind）"
   },
   "options": {
-   "A": "【預設】連 3 段：心情 +1 格；連 4 段以上：心情 +1 格＋本關獎勵多一份零食（每關最多 2 份）。L20 起。",
+   "A": "【已定 2026-12-08】連 3 段：心情 +1 格；連 4 段以上：心情 +1 格＋本關獎勵多一份零食（每關最多 2 份）。L20 起。",
    "B": "連 3 段：比較低的那條 +1 格（體力或心情）；連 4 段以上：同上＋多一份零食。L20 起。比較救急，但『哪條會補』媽媽比較不容易看懂。",
    "C": "只有畫面與小吉反應，不給任何東西（enabled=false）。對平衡零影響。",
    "strength": "A10：A 的強度減半（心情 +10，半格）；格子看不出半格，不建議。",
@@ -2990,7 +3006,7 @@ window.DESIGN.tuning = {
   "sim": "sim_v07.Run._cascade_bonus；實驗 design/sim/exp_v0712/（casc.py、show.py、res_*.json）。"
  },
  "cascadeFx": {
-  "status": "【v0.7.12 可先做】畫面與小吉反應不影響難度，L1 起就有；獎勵（cascadeBonus）另外開。",
+  "status": "【畫面已定稿】畫面與小吉反應不影響難度，L1 起就有；獎勵（cascadeBonus）L20 起，已定方案 A（2026-12-08）。v0.7.13：數值欄位見 values。",
   "fromLevel": 1,
   "sync": "特效疊在既有的消除（0.5 秒）與落下（0.4 秒）動畫上，不另外拉長每一段；只有最後外框光的淡出可能多 ≤0.6 秒，而且淡出時就能繼續交換。",
   "tiers": {
@@ -3027,7 +3043,159 @@ window.DESIGN.tuning = {
    "inputBlocking": "特效不擋操作：連鎖停住後就能交換，淡出中的光與花瓣不吃點擊"
   },
   "text": "畫面上的字只有小吉的汪汪泡泡（44 pt 以上，同既有小吉泡泡），以及獎勵開了以後的兩句：tutorial.B20（第一次）與 reward.cascadeSnack（獎勵頁）。",
-  "reduceMotion": "系統開啟減少動態效果時：不放粒子、花瓣、方塊彈跳；光改 0.2 秒淡入淡出；小吉不跳不轉，只換成開心臉；泡泡照常；愛心／零食改為在終點淡入。"
+  "reduceMotion": "系統開啟減少動態效果時：不放粒子、花瓣、方塊彈跳；光改 0.2 秒淡入淡出；小吉不跳不轉，只換成開心臉；泡泡照常；愛心／零食改為在終點淡入。數值見 values.reduceMotion。",
+  "values": {
+   "note": "v0.7.13 新增（iOS 問 cascadeFx 是否可改成數值欄位 → 是）。tiers／caps／reduceMotion 的文字說明保留；兩者不一致時以本物件的數值為準。單位寫在欄位名：Sec＝秒、Pt＝pt（iPad 邏輯點）。原型目前的秒數與粒子數多半寫在程式裡，v0.7.13 起請改讀這裡。",
+   "depthDefinition": "一步之內，每一波「找三連 → 消除 → 落下補進」算一段；第 1 波＝第 1 段。洗牌、開局整理不算。段數＝這一步最高到第幾段。",
+   "tiers": {
+    "2": {
+     "glow": {
+      "where": "cells",
+      "color": "#FFE9A8",
+      "opacity": 0.35,
+      "outlineColor": "#A86B12",
+      "fadeInSec": 0.2,
+      "holdSec": 0.2,
+      "fadeOutSec": 0.4,
+      "pulsesPerWave": 1
+     },
+     "particles": {
+      "kind": "dot",
+      "count": 12,
+      "durationSec": 0.8
+     },
+     "tileBounce": {
+      "pt": 4,
+      "durationSec": 0.15
+     },
+     "pet": {
+      "action": "wagTail",
+      "durationSec": 0.8
+     },
+     "bark": {
+      "key": "uiCopy.cascade.bark2",
+      "durationSec": 1
+     }
+    },
+    "3": {
+     "glow": {
+      "where": "cells",
+      "color": "#FFD36B",
+      "opacity": 0.45,
+      "outlineColor": "#A86B12",
+      "fadeInSec": 0.2,
+      "holdSec": 0.3,
+      "fadeOutSec": 0.5,
+      "pulsesPerWave": 1
+     },
+     "particles": {
+      "kind": "dot",
+      "count": 20,
+      "durationSec": 0.8
+     },
+     "tileBounce": {
+      "pt": 6,
+      "durationSec": 0.18
+     },
+     "pet": {
+      "action": "hop",
+      "hopPt": 16,
+      "durationSec": 0.6
+     },
+     "bark": {
+      "key": "uiCopy.cascade.bark3",
+      "durationSec": 1.2
+     }
+    },
+    "4": {
+     "glow": {
+      "where": "cells",
+      "useTier": "3"
+     },
+     "frameGlow": {
+      "color": "#FFE28C",
+      "opacity": 0.55,
+      "outlineColor": "#A86B12",
+      "fadeInSec": 0.4,
+      "hold": "untilMoveSettled",
+      "fadeOutSec": 0.6
+     },
+     "particles": {
+      "kind": "petal",
+      "count": 24,
+      "durationSec": 1.5,
+      "oncePerMove": true
+     },
+     "tileBounce": {
+      "pt": 6,
+      "durationSec": 0.18
+     },
+     "pet": {
+      "action": "spin",
+      "happyFace": true,
+      "durationSec": 0.8
+     },
+     "bark": {
+      "key": "uiCopy.cascade.bark4",
+      "durationSec": 1.5
+     }
+    },
+    "5+": {
+     "useTier": "4",
+     "newEffects": false,
+     "petRepeat": false,
+     "perWaveGlowUseTier": "3"
+    }
+   },
+   "reward": {
+    "when": "cascadeBonus 生效（L20 起）且這一步有給獎勵時；v0.7.13 起要做。",
+    "hearts": {
+     "count": 3,
+     "from": "boardCenter",
+     "to": "leftMoodRow",
+     "flySec": 0.6,
+     "on": "這一步補了心情"
+    },
+    "snack": {
+     "count": 1,
+     "from": "boardCenter",
+     "to": "petFeet",
+     "flySec": 0.8,
+     "holdSec": 0.5,
+     "on": "這一步多拿了零食"
+    },
+    "tip": {
+     "key": "tutorial.B20",
+     "kind": "remind",
+     "durationSec": 8,
+     "once": true
+    }
+   },
+   "caps": {
+    "flashCyclesPerSecMax": 1,
+    "particlesOnScreenMax": 40,
+    "tileBounceMaxPt": 6,
+    "petActionPerMoveMaxSec": 2,
+    "screenShake": false
+   },
+   "capsNote": "particlesOnScreenMax 同時也在 cascadeFx.caps.particlesOnScreenMax（同值）；flashCyclesPerSecMax 對應 caps.flash 的文字（亮暗 <1 次／秒）。",
+   "reduceMotion": {
+    "particles": false,
+    "tileBounce": false,
+    "petMotion": false,
+    "petHappyFace": true,
+    "barkBubble": true,
+    "glowFadeInSec": 0.2,
+    "glowHoldSec": 0,
+    "glowFadeOutSec": 0.2,
+    "frameGlow": "outlineOnlyDim",
+    "frameGlowOutlineOpacity": 1,
+    "frameGlowFadeInSec": 0.2,
+    "frameGlowFadeOutSec": 0.2,
+    "rewardFly": "fadeInAtDestination",
+    "note": "光：0.2 秒淡入、直接接 0.2 秒淡出（不停留；UIUX v0.9.4 §14K）。外框：只留外框描邊 #A86B12、不透明（frameGlowOutlineOpacity 1.0，v0.7.14；0.55 只有 2.1:1，不透明 4.15:1，非文字對比要 ≥3:1，依 UIUX v0.9.5a），不加外暈；0.2 秒淡入、整步結束後 0.2 秒淡出。"
+   }
+  }
  },
  "growth": {
   "caps": {
@@ -3988,7 +4156,7 @@ window.DESIGN.tuning = {
    {
     "level": "L020",
     "id": "cascadeBonus",
-    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +1 格；4 段以上再多一份零食）【待木耳決定】",
+    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +1 格；4 段以上再多一份零食）【已定 2026-12-08】",
     "tutorial": "tutorial.B20"
    },
    {
@@ -4018,7 +4186,7 @@ window.DESIGN.tuning = {
     "introLevel": "L020",
     "tutorial": "tutorial.B20",
     "look": "見 tuning.cascadeFx（L1 起就有畫面與小吉反應）；L20 起連 3 段以上，愛心飛到心情列、補 1 格；4 段以上再有零食飛到小吉腳邊。",
-    "rule": "不需要新操作、不生成特殊方塊、不加金幣。數值見 tuning.cascadeBonus。【v0.7.12 預設，待木耳決定】",
+    "rule": "不需要新操作、不生成特殊方塊、不加金幣。數值見 tuning.cascadeBonus。【已定 2026-12-08，方案 A】",
     "sim": "sim_v07.Run._cascade_bonus：一步只看最高段，補心情、加過關零食（每關上限 2）。"
    },
    "nuisance": {

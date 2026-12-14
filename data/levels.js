@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/levels_1-10_story_v0.7.json（修改時間 2026-12-07T15:32:37.703Z）；產生於 2026-12-07T22:26:58.963Z
+/* 自動產生，請勿手改。來源：design/levels_1-10_story_v0.7.json（修改時間 2026-12-07T23:31:42.416Z）；產生於 2026-12-08T00:30:20.054Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.levels = {
@@ -2656,7 +2656,7 @@ window.DESIGN.levels = {
    "assumption": "【假設】L11–L30 骨架：目標與每步消耗由模擬粗估；v0.7.8 起含落葉／線消／果醬，之後仍要以試玩校正。",
    "newThing": {
     "boardElement": "cascadeBonus",
-    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +1 格；4 段以上再多一份零食）【待木耳決定】",
+    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +1 格；4 段以上再多一份零食）【已定 2026-12-08】",
     "tutorial": [
      "B20"
     ]
@@ -4217,7 +4217,7 @@ window.DESIGN.levels = {
    ]
   }
  ],
- "version": "0.7.12",
+ "version": "0.7.14",
  "tiredCutscenesNote": "v0.7 方案 B：體力歸零用「小吉累了」、心情歸零用心情版第一句；飽足版已廢棄。文字以 tuning_v0.7.json uiCopy.tired 為準。",
  "extraSources": [
   "design/levels_11-30_story_v0.7.json",

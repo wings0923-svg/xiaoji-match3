@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/tired_cutscenes_v0.7.json（修改時間 2026-12-07T15:32:37.704Z）；產生於 2026-12-07T22:26:58.963Z
+/* 自動產生，請勿手改。來源：design/tired_cutscenes_v0.7.json（修改時間 2026-12-07T23:31:42.417Z）；產生於 2026-12-08T00:30:20.054Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.tired = {

@@ -1115,7 +1115,7 @@ function renderMeters() {
   const meterGoal = R.goals.find((g) => g.type === 'reachMeter');
   C.vitals.order.forEach((k, row) => {
     const it = R.vitals[k]; if (!it) return;   // 沒出現的列留白（不挪動）
-    const y = 8 + row * P, n = cellsOf(it.v, it.max, it.cells), low = it.v <= it.warnAt;
+    const y = 8 + row * P, n = (V.meterHold && V.meterHold.key === k) ? V.meterHold.before : cellsOf(it.v, it.max, it.cells), low = it.v <= it.warnAt;   // 連鎖愛心還在飛：先畫補之前的格數（wf24e）
     const rowEl = el('div', { cls: 'abs', style: box(8, y, 424, 112, { borderRadius: '14px', background: low ? COL.lowTint : 'transparent', border: low || (meterGoal && meterGoal.vital === k) ? '5px solid #2A2118' : '5px solid transparent', boxSizing: 'border-box' }) });
     rowEl.appendChild(imgEl(icon(iconK[k]), 14, 4, 48, 48));
     rowEl.appendChild(el('div', { cls: 'abs', text: U('vital.label.' + k), style: box(70, 2, 300, 52, { textAlign: 'left', fontSize: '44px', fontWeight: 'bold', lineHeight: '52px' }) }));
@@ -1429,7 +1429,7 @@ function jamTapFinger(r, c) {
 // =========================================================================
 let REDUCE_OVERRIDE = Q.has('reduce') ? Q.get('reduce') !== '0' : null;   // ?reduce=1／0 強制；沒給就看系統 prefers-reduced-motion
 // 等木耳決定的三個畫面／文案（UIUX v0.9.4 §14K、§15.9）：預設全關；config.js `cascadeUi` 或 ?cascadeui=fly,b20,line 或 DEV.cascUi({...}) 才開。
-const CUI = Object.assign({ fly: false, b20: false, line: false }, C.cascadeUi || {});
+const CUI = Object.assign({ fly: true, b20: true, line: true }, C.cascadeUi || {});   // 定案（2026-12-08）：三項預設開
 if (Q.get('cascadeui')) Q.get('cascadeui').split(',').forEach((k) => { if (k in CUI) CUI[k] = true; });
 const reduceMotion = () => (REDUCE_OVERRIDE !== null ? REDUCE_OVERRIDE : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
 const CASCFX = () => D.tuning.cascadeFx || null;
@@ -1456,91 +1456,135 @@ function applyCascadePlan(plan) {
   return plan;
 }
 applyCascadePlan(Q.get('cascade') || CASC_PLAN);
-const fxTier = (depth) => (depth >= 4 ? '4' : String(depth));
 const rectOnStage = (node) => { const k = stage.getBoundingClientRect(), q = node.getBoundingClientRect(), K = SCALE || 1; return { x: (q.left - k.left) / K, y: (q.top - k.top) / K, w: q.width / K, h: q.height / K }; };
+const fxTier = (depth) => (depth >= 4 ? '4' : String(depth));
 const casc = {
   depth: 0, tierMax: 0, particles: 0, petAnim: null, bubble: null, bubbleT: 0, frame: null,
-  begin() { this.depth = 0; this.tierMax = 0; },
+  begin() { this.depth = 0; this.tierMax = 0; this.petalsDone = false; },
+  // ---- v0.7.13：所有特效數值讀 tuning.cascadeFx.values（Sec＝秒、Pt＝pt；數字欄位與文字說明不一致時以數字為準）----
+  log(kind, o) { this.anim = this.anim || []; this.anim.push(Object.assign({ kind }, o)); if (this.anim.length > 60) this.anim.shift(); },
+  val() { return ((CASCFX() || {}).values) || {}; },
+  tier(k) { let t = (this.val().tiers || {})[k] || {}; if (t.useTier) t = (this.val().tiers || {})[String(t.useTier)] || {}; return t; },
+  caps() { return Object.assign({}, (CASCFX() || {}).caps || {}, this.val().caps || {}); },
+  rm() { return this.val().reduceMotion || {}; },
+  rgba(hex, a) { const h = String(hex || '#FFE28C').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((x) => x + x).join('') : h, 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; },
+  key(k) { return String(k || '').replace(/^uiCopy\./, ''); },   // "uiCopy.cascade.bark2" → "cascade.bark2"
+  glowDef(depth) {   // 4 段以上（含 5+）的每一波格子光：用第 3 段的金黃光（tiers.4.glow.useTier／tiers.5+.perWaveGlowUseTier）
+    const T = this.val().tiers || {}, k = depth >= 5 ? ((T['5+'] || {}).perWaveGlowUseTier || '4') : String(Math.max(2, depth));
+    let g = (T[k] || {}).glow || {}; if (g.useTier) g = (T[String(g.useTier)] || {}).glow || {}; return g;
+  },
+  particleDef(depth) { return this.tier(fxTier(depth)).particles || {}; },
   wave(depth, cells) {
     this.depth = depth;
     if (depth >= 2) { R.casc.last = depth; }
     if (BOT.on || depth < 2 || !CASCFX() || !V || !V.fx || screen !== 'level') return;
-    const fx = CASCFX(), rm = reduceMotion(), tier = fxTier(depth);
-    // 光：2＝暖黃 #FFE9A8 35%（亮 0.2／停 0.2／淡 0.4）；3、4、5+＝金黃 #FFD36B 45%（0.2／0.3／0.5，4 段以上每一波都用第 3 段的光）；各只亮一次；可見線索＝暖褐描邊 #A86B12（UIUX §14K）
-    const g = depth === 2 ? { c: '255,233,168', a: 0.35, t: [0.2, 0.2, 0.4] } : { c: '255,211,107', a: 0.45, t: [0.2, 0.3, 0.5] };
-    this.glow(cells, g, rm);
+    const rm = reduceMotion(), pd = this.particleDef(depth), rmCfg = this.rm();
+    this.glow(cells, this.glowDef(depth), rm);
     if (depth >= 4) this.frameOn(rm);
-    // 小吉：第 2 段搖尾、第 3 段跳、第 4 段轉圈＋開心臉；第 5 段以上不重播
-    if (depth <= 4) this.pet(depth, rm);
-    // 粒子／花瓣（減少動態：不放）
-    if (!rm && depth <= 4) { if (depth === 2) this.dots(cells, 12); else if (depth === 3) this.dots(cells, 20); else this.petals(24); }
+    // 小吉：第 2 段搖尾、第 3 段跳、第 4 段轉圈＋開心臉；第 5 段以上不重播（tiers.5+.petRepeat＝false）
+    const t5 = (this.val().tiers || {})['5+'] || {};
+    if (depth <= 4 || t5.petRepeat) this.pet(depth, rm);
+    // 粒子／花瓣（減少動態：不放）；花瓣每一步只放一次（tiers.4.particles.oncePerMove）
+    if (!rm && pd.kind && pd.count) {   // values.reduceMotion.particles＝false 表示「減少動態時不放」，只在 rm 時生效
+      if (pd.kind === 'petal') { if (!(pd.oncePerMove && this.petalsDone)) { this.petalsDone = true; this.petals(pd); } }
+      else this.dots(cells, pd);
+    }
   },
   glow(cells, g, rm) {
-    const ts = V.ts, [up, hold, down] = g.t, tot = rm ? 0.6 : up + hold + down;   // 減少動態：0.2 秒淡入、0.2 秒淡出
-    cells.forEach(([r, c]) => {
-      const p = cellCenterStage(r, c);
-      const d = el('div', { cls: 'abs', style: box(p.x - ts / 2 + 4, p.y - ts / 2 + 4, ts - 8, ts - 8, { borderRadius: '18px', boxSizing: 'border-box', border: '4px solid #A86B12', pointerEvents: 'none', boxShadow: `0 0 18px 8px rgba(${g.c},${g.a})`, background: `rgba(${g.c},${g.a})`, opacity: 0 }) });
+    const ts = V.ts, R_ = this.rm();
+    const up = rm ? R_.glowFadeInSec : g.fadeInSec, hold = rm ? R_.glowHoldSec : g.holdSec, down = rm ? R_.glowFadeOutSec : g.fadeOutSec;
+    const tot = up + hold + down, c = this.rgba(g.color, g.opacity), outline = g.outlineColor || '#A86B12';
+    this.log('glow', { color: g.color, opacity: g.opacity, outline, in: up, hold, out: down, reduce: rm });
+    cells.forEach(([r, cc]) => {
+      const p = cellCenterStage(r, cc);
+      const d = el('div', { cls: 'abs', style: box(p.x - ts / 2 + 4, p.y - ts / 2 + 4, ts - 8, ts - 8, { borderRadius: '18px', boxSizing: 'border-box', border: '4px solid ' + outline, pointerEvents: 'none', boxShadow: `0 0 18px 8px ${c}`, background: c, opacity: 0 }) });
       d.dataset.name = 'casc-glow'; V.fx.appendChild(d);
-      const kf = rm ? [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.2 / 0.6 }, { opacity: 1, offset: 0.4 / 0.6 }, { opacity: 0, offset: 1 }]
-        : [{ opacity: 0, offset: 0 }, { opacity: 1, offset: up / tot }, { opacity: 1, offset: (up + hold) / tot }, { opacity: 0, offset: 1 }];
+      const kf = [{ opacity: 0, offset: 0 }, { opacity: 1, offset: up / tot }, { opacity: 1, offset: (up + hold) / tot }, { opacity: 0, offset: 1 }];
       d.animate(kf, { duration: tot * 1000, fill: 'forwards' }).onfinish = () => d.remove();
     });
   },
-  frameOn(rm) {   // 第 4 段：棋盤外框一圈暖光，淡入 0.4 秒；連鎖還沒停就一直亮（不閃）；整步結束再淡出 0.6 秒（settled 呼叫 frameOff）
+  frameDef() { return this.tier('4').frameGlow || {}; },
+  frameOn(rm) {   // 第 4 段：棋盤外框一圈暖光（frameGlow：色、不透明度、暖褐描邊、淡入；hold＝untilMoveSettled：連鎖沒停就一直亮；整步結束淡出）
     if (this.frame) return;
-    const pad = L.boardFramePad, f = el('div', { cls: 'abs', style: box(V.bx - pad - 6, V.by - pad - 6, V.bw + pad * 2 + 12, V.bh + pad * 2 + 12, { borderRadius: '36px', boxSizing: 'border-box', border: '5px solid #A86B12', boxShadow: rm ? 'none' : '0 0 0 12px rgba(255,226,140,0.55), 0 0 30px 14px rgba(255,226,140,0.45)', pointerEvents: 'none', opacity: 0 }) });
+    const f4 = this.frameDef(), R_ = this.rm(), ro = R_.frameGlowOutlineOpacity;   // v0.7.14：1.0（不透明 #A86B12，無外暈）；直接讀 tuning，不另設預設值
+    const pad = L.boardFramePad, col = f4.color || '#FFE28C', op = f4.opacity;
+    const f = el('div', { cls: 'abs', style: box(V.bx - pad - 6, V.by - pad - 6, V.bw + pad * 2 + 12, V.bh + pad * 2 + 12, { borderRadius: '36px', boxSizing: 'border-box', border: '5px solid ' + (f4.outlineColor || '#A86B12'), boxShadow: rm ? 'none' : `0 0 0 12px ${this.rgba(col, op)}, 0 0 30px 14px ${this.rgba(col, op * 0.8)}`, borderColor: f4.outlineColor || '#A86B12', pointerEvents: 'none', opacity: 0 }) });
     f.dataset.name = 'casc-frame'; V.fx.appendChild(f); this.frame = f;
-    f.animate([{ opacity: 0 }, { opacity: rm ? 0.55 : 1 }], { duration: rm ? 200 : 400, fill: 'forwards' });   // 減少動態：只留較淡的外框描邊
+    const peak = rm ? ro : 1, dur = rm ? R_.frameGlowFadeInSec : f4.fadeInSec;   // 減少動態：只留外框描邊，不透明度直接讀 tuning values.reduceMotion.frameGlowOutlineOpacity（v0.7.14＝1.0，不透明；無外暈）
+    f.animate([{ opacity: 0 }, { opacity: peak }], { duration: dur * 1000, fill: 'forwards' });
+    this.log('frameIn', { color: col, glowOpacity: op, outlineOpacity: peak, in: dur, reduce: rm, halo: !rm });
   },
   frameOff() {
     const f = this.frame; if (!f) return; this.frame = null;
-    const rm = reduceMotion(); f.dataset.name = 'casc-frame-out';
-    f.animate([{ opacity: rm ? 0.55 : 1 }, { opacity: 0 }], { duration: rm ? 200 : 600, fill: 'forwards' }).onfinish = () => f.remove();
+    const rm = reduceMotion(), f4 = this.frameDef(), R_ = this.rm(); f.dataset.name = 'casc-frame-out';
+    const peak = rm ? R_.frameGlowOutlineOpacity : 1, dur = rm ? R_.frameGlowFadeOutSec : f4.fadeOutSec;
+    const cur = parseFloat(getComputedStyle(f).opacity); const from = isFinite(cur) ? Math.min(cur, peak) : peak;   // 從當下的不透明度開始淡出（淡入還沒完就結束時不先跳亮）
+    f.getAnimations().forEach((a) => a.cancel()); f.style.opacity = String(from);
+    f.animate([{ opacity: from }, { opacity: 0 }], { duration: dur * 1000, fill: 'forwards' }).onfinish = () => f.remove();
+    this.log('frameOut', { out: dur, reduce: rm });
   },
-  dots(cells, n) {   // 小光點（圓點，不用星形）從消掉處往上飄 0.8 秒淡出；同時最多 40 顆
-    n = Math.min(n, (CASCFX().caps || {}).particlesOnScreenMax - this.particles); if (n <= 0) return;
+  dots(cells, pd) {   // 小光點（圓點，不用星形）從消掉處往上飄；同時最多 particlesOnScreenMax 顆
+    const n = Math.min(pd.count, this.caps().particlesOnScreenMax - this.particles), dur = pd.durationSec; if (n <= 0) return;
     for (let i = 0; i < n; i++) {
       const [r, c] = cells[i % cells.length], p = cellCenterStage(r, c), x = p.x + (Math.random() - 0.5) * V.ts * 0.6, y = p.y + (Math.random() - 0.5) * V.ts * 0.4;
       const d = el('div', { cls: 'abs', style: box(x - 7, y - 7, 14, 14, { borderRadius: '50%', background: '#FFF3C4', border: '2.5px solid #5A3A12', boxSizing: 'border-box', pointerEvents: 'none' }) });
       d.dataset.name = 'casc-dot'; V.fx.appendChild(d); this.particles++;
-      d.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${-60 - Math.random() * 40}px)`, opacity: 0 }], { duration: 800, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { d.remove(); this.particles--; };
+      d.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${-60 - Math.random() * 40}px)`, opacity: 0 }], { duration: (dur || 0.8) * 1000, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { d.remove(); this.particles--; };
     }
   },
-  petals(n) {   // 淡粉小花瓣從棋盤上緣慢慢落下 1.5 秒（不用星形、不用彩帶）
-    n = Math.min(n, (CASCFX().caps || {}).particlesOnScreenMax - this.particles); if (n <= 0) return;
+  petals(pd) {   // 淡粉小花瓣從棋盤上緣慢慢落下（不用星形、不用彩帶）
+    const n = Math.min(pd.count, this.caps().particlesOnScreenMax - this.particles), dur = pd.durationSec; if (n <= 0) return;
     for (let i = 0; i < n; i++) {
       const x = V.bx + Math.random() * V.bw, d = el('div', { cls: 'abs', style: box(x - 9, V.by - 20, 18, 12, { borderRadius: '60% 40% 60% 40%', background: '#F9C6D3', border: '2.5px solid #A85A6A', boxSizing: 'border-box', pointerEvents: 'none', opacity: 0 }) });
       d.dataset.name = 'casc-petal'; V.fx.appendChild(d); this.particles++;
-      d.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 0, offset: 0 }, { opacity: 1, offset: 0.15 }, { transform: `translate(${(Math.random() - 0.5) * 80}px,${V.bh * 0.7}px) rotate(${180 + Math.random() * 180}deg)`, opacity: 0, offset: 1 }], { duration: 1500, delay: Math.random() * 300, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { d.remove(); this.particles--; };
+      d.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 0, offset: 0 }, { opacity: 1, offset: 0.15 }, { transform: `translate(${(Math.random() - 0.5) * 80}px,${V.bh * 0.7}px) rotate(${180 + Math.random() * 180}deg)`, opacity: 0, offset: 1 }], { duration: dur * 1000, delay: Math.random() * 300, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { d.remove(); this.particles--; };
     }
   },
   pet(depth, rm) {   // 一步只演一個動作：取消上一個、直接換更高段的
-    const fx = CASCFX().tiers[fxTier(depth)], pet = V.pet; if (!pet) return;
+    const td = this.tier(fxTier(depth)), pet = V.pet; if (!pet) return;
+    const pact = td.pet || {}, bark = td.bark || {};
     if (this.petAnim) { this.petAnim.cancel(); this.petAnim = null; }
     pet.style.transformOrigin = '50% 100%';
-    if (depth === 2 && !rm) this.petAnim = pet.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 800 });
-    else if (depth === 3 && !rm) this.petAnim = pet.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-16px)', offset: 0.4 }, { transform: 'translateY(0)' }], { duration: 600, easing: 'ease-out' });
-    else if (depth === 4 && !rm) this.petAnim = pet.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], { duration: 800 });
-    if (depth === 4 || rm) flashPet('excited', 1200);   // 開心臉（減少動態時三段都只換臉）
+    const hop = pact.hopPt != null ? pact.hopPt : 16;
+    if (pact.action === 'wagTail' && !rm) this.petAnim = pet.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: pact.durationSec * 1000 });
+    else if (pact.action === 'hop' && !rm) this.petAnim = pet.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-hop}px)`, offset: 0.4 }, { transform: 'translateY(0)' }], { duration: pact.durationSec * 1000, easing: 'ease-out' });
+    else if (pact.action === 'spin' && !rm) this.petAnim = pet.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], { duration: pact.durationSec * 1000 });
+    if (pact.happyFace || rm) flashPet('excited', 1200);   // 開心臉（減少動態時三段都只換臉）
     R.casc.petActs = (R.casc.petActs || 0) + 1;
-    // 汪汪泡泡（44 pt 以上、小吉旁；bark2／3／4 顯示 1.0／1.2／1.5 秒；新的取代舊的）
-    const key = 'cascade.bark' + depth, txt = U(key); if (!txt) return;
-    const secs = depth === 2 ? 1.0 : depth === 3 ? 1.2 : 1.5;
+    // 汪汪泡泡（44 pt 以上、小吉頭上；bark.durationSec 顯示秒數；新的取代舊的）
+    const txt = U(this.key(bark.key)); if (!txt) return;
+    const secs = bark.durationSec;
     this.bubble && this.bubble.remove(); clearTimeout(this.bubbleT);
     const x = V.lx(240), b = el('div', { cls: 'bubble', text: txt, style: box(x, 662, 220, 90, { fontSize: '48px', lineHeight: '60px', textAlign: 'center', whiteSpace: 'nowrap', padding: '0', fontWeight: 'bold', zIndex: 130, pointerEvents: 'none' }) });
     b.dataset.name = 'casc-bubble'; V.fx.appendChild(b); this.bubble = b;
     b.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], { duration: rm ? 120 : 180, fill: 'forwards' });
     this.bubbleT = setTimeout(() => { if (this.bubble === b) { b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => b.remove(); this.bubble = null; } }, secs * 1000);
   },
-  landed(depth, mv) {   // 落下停住的方塊彈一下（第 2 段 4 pt／0.15 s；第 3 段起 6 pt／0.18 s，不再加大；減少動態：不彈）
+  landed(depth, mv) {   // 落下停住的方塊彈一下（彈跳 pt／秒數讀 tiers.N.tileBounce，上限 caps.tileBounceMaxPt；減少動態：不彈）
     if (BOT.on || depth < 2 || !CASCFX() || reduceMotion()) return;
-    const t = CASCFX().tiers[fxTier(depth)]; const amp = Math.min(depth === 2 ? 4 : 6, (CASCFX().caps || {}).tileBounceMaxPt || 6), dur = depth === 2 ? 150 : 180;
+    const tb = this.tier(fxTier(depth)).tileBounce || {}, amp = Math.min(tb.pt, this.caps().tileBounceMaxPt), dur = tb.durationSec * 1000;
     V.bounce = { set: new Set(mv.map((m) => m.to[0] + ',' + m.to[1])), t0: performance.now(), amp, dur };
     setTimeout(() => { if (V && V.bounce && performance.now() - V.bounce.t0 >= dur) V.bounce = null; }, dur + 40);
   },
+  holdMeter(key, before) {   // wf24e：心情列先維持補之前的樣子，等愛心到了（0.6 秒）再補格；時間到了沒重畫就自己補畫
+    if (!V.cellEls || !V.cellEls[key]) return;
+    if (this.hold) clearTimeout(this.hold.t);
+    const h = { key, before }; V.meterHold = h;
+    h.t = setTimeout(() => { if (V.meterHold === h) { V.meterHold = null; if (screen === 'level') renderMeters(); } }, (((this.val().reward || {}).hearts || {}).flySec || 0) * 1000 + 1500);
+    this.hold = h;
+  },
+  releaseMeter() {
+    const h = V.meterHold; if (!h) return;
+    clearTimeout(h.t); V.meterHold = null; this.hold = null;
+    if (screen !== 'level') return;
+    renderMeters();
+    const cs = V.cellEls[h.key] || []; if (reduceMotion() || !cs.length) return;
+    const it = R.vitals[h.key], n = cellsOf(it.v, it.max, it.cells);
+    for (let i = h.before; i < n && i < cs.length; i++) cs[i].animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 350 });   // 補格動畫
+  },
   settled(maxDepth) {   // onMoveSettled：這一步最高到第幾段；只給一次獎勵（minDepth<=maxDepth 的最後一項）
-    const out = { depth: maxDepth, mood: 0, snack: 0 };
-    this.frameOff();
+    const out = { depth: maxDepth, mood: 0, snack: 0, moodBeforeCells: null };
+    this.frameOff(); this.petalsDone = false;
     if (maxDepth >= 2) { R.casc.count[Math.min(4, maxDepth)]++; R.casc.moves++; R.casc.hist = R.casc.hist || []; R.casc.hist.push(maxDepth); }
     R.casc.lastSettled = maxDepth;
     const b = CASCB();
@@ -1550,36 +1594,63 @@ const casc = {
     Object.keys(rf).forEach((k) => {
       const key = k === 'lowest' ? Object.keys(R.vitals).sort((a, c) => R.vitals[a].v / R.vitals[a].max - R.vitals[c].v / R.vitals[c].max)[0] : k;
       const v = R.vitals[key]; if (!v) return;
-      const before = v.v; v.v = Math.min(v.max, v.v + rf[k]);          // 不超過上限、滿了不補、不乘成長倍率
-      if (v.v > before) { out.mood += v.v - before; out.vital = key; R.casc.bonusMood++; R.casc.moodGain = (R.casc.moodGain || 0) + (v.v - before); }
+      const before = v.v, cellsBefore = cellsOf(v.v, v.max, v.cells); v.v = Math.min(v.max, v.v + rf[k]);          // 不超過上限、滿了不補、不乘成長倍率
+      if (v.v > before) { out.mood += v.v - before; out.vital = key; out.moodBeforeCells = cellsBefore; R.casc.bonusMood++; R.casc.moodGain = (R.casc.moodGain || 0) + (v.v - before); }
     });
     const bag = tier.bagItems || {}, cap = b.bagItemsPerLevelCap != null ? b.bagItemsPerLevelCap : 99;
     Object.keys(bag).forEach((k) => { const give = Math.max(0, Math.min(bag[k], cap - R.casc.bag)); if (give) { R.casc.bag += give; out.snack += give; R.casc.bonusSnack += give; } });
     if (out.mood) syncMeterGoal(R);
+    if (out.mood && CUI.fly && !BOT.on && screen === 'level' && out.moodBeforeCells != null) this.holdMeter(out.vital, out.moodBeforeCells);
     if (out.mood || out.snack) { R.casc.b20Ready = true; if (CUI.fly && !BOT.on && screen === 'level') this.fly(out, reduceMotion()); }
+    // B20：補格動畫播完之後才出（愛心飛 0.6 秒＋補格 0.35 秒；沒有愛心飛就只等補格）
+    const RW = this.val().reward || {}, flySec = (RW.hearts || {}).flySec;
+    this.b20At = performance.now() + ((out.mood && CUI.fly && !BOT.on) ? (flySec + 0.35) * 1000 : 350);
     return out;
   },
   fly(out, rm) {   // 有獎勵時：3 顆小愛心從棋盤飛到心情列 0.6 秒；零食圖飛到小吉腳邊 0.8 秒、停 0.5 秒後淡出。減少動態：在終點淡入
     const from = { x: V.bx + V.bw / 2, y: V.by + V.bh / 2 };
+    const RW = this.val().reward || {}, HC = RW.hearts || {}, SC = RW.snack || {};   // 愛心顆數／飛行秒數、零食飛行與停留秒數都讀 cascadeFx.values.reward
+    // 時間軸：一般＝飛 ms → 停 hold → 淡出 OUT；減少動態＝在終點淡入 IN（不飛）→ 停 hold → 淡出 OUT（IN／OUT 讀 values.reduceMotion.glowFadeInSec／glowFadeOutSec＝0.2；tuning 沒有另給獎勵淡出秒數，一般動態也用同一個 0.2）
+    const IN = (this.rm().glowFadeInSec) * 1000, OUT = (this.rm().glowFadeOutSec) * 1000;
     const place = (node, w, a, b2, ms, hold) => {
-      V.fx.appendChild(node);
-      if (rm) { node.style.left = px(b2.x - w / 2); node.style.top = px(b2.y - w / 2); node.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 600 + (hold || 0), fill: 'forwards' }).onfinish = () => node.remove(); return; }
+      V.fx.appendChild(node); hold = hold || 0;
+      const fin = (an) => { an.onfinish = () => node.remove(); };
+      if (rm) {
+        node.style.left = px(b2.x - w / 2); node.style.top = px(b2.y - w / 2);
+        const tot = IN + hold + OUT;
+        fin(node.animate([{ opacity: 0 }, { opacity: 1, offset: IN / tot }, { opacity: 1, offset: (IN + hold) / tot }, { opacity: 0 }], { duration: tot, fill: 'forwards' }));
+        node.dataset.timeline = JSON.stringify({ rm: true, fadeIn: IN, hold, fadeOut: OUT });
+        return;
+      }
       node.style.left = px(a.x - w / 2); node.style.top = px(a.y - w / 2);
-      node.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${b2.x - a.x}px,${b2.y - a.y}px)`, opacity: 1, offset: ms / (ms + (hold || 0)) }, { transform: `translate(${b2.x - a.x}px,${b2.y - a.y}px)`, opacity: hold ? 1 : 0, offset: hold ? 0.85 : 1 }, { transform: `translate(${b2.x - a.x}px,${b2.y - a.y}px)`, opacity: 0 }], { duration: ms + (hold || 0), fill: 'forwards' }).onfinish = () => node.remove();
+      const T = `translate(${b2.x - a.x}px,${b2.y - a.y}px)`, tot = ms + hold + OUT;
+      fin(node.animate([{ transform: 'translate(0,0)', opacity: 1, easing: 'ease-in-out' }, { transform: T, opacity: 1, offset: ms / tot }, { transform: T, opacity: 1, offset: (ms + hold) / tot }, { transform: T, opacity: 0 }], { duration: tot, fill: 'forwards' }));
+      node.dataset.timeline = JSON.stringify({ rm: false, fly: ms, hold, fadeOut: OUT });
     };
     if (out.mood && V.cellEls && V.cellEls[out.vital]) {
-      const cells = V.cellEls[out.vital], cr = cells.length ? rectOnStage(cells[Math.min(cells.length - 1, Math.max(0, Math.round(R.vitals[out.vital].v / R.vitals[out.vital].max * cells.length) - 1))]) : null;
-      if (cr) for (let i = 0; i < 3; i++) { const h = el('img', { src: icon('heart'), style: { position: 'absolute', width: '44px', height: '44px', pointerEvents: 'none', zIndex: 131 } }); h.dataset.name = 'casc-heart'; place(h, 44, { x: from.x + (i - 1) * 40, y: from.y }, { x: cr.x + cr.w / 2, y: cr.y + cr.h / 2 }, 600); }
+      // 終點＝心情列上排右邊的空位（「心情」字右邊，不壓到格子；同 wf24e 左上那顆在心情列上方的愛心）
+      const row = V.rowEls && V.rowEls[out.vital], rr0 = row ? rectOnStage(row) : null;
+      const cr = rr0 ? { x: rr0.x + rr0.w - 118 - 24, y: rr0.y + 2, w: 48, h: 44 } : null;
+      // 3 顆小愛心散開排（wf24e 左上：沿弧線、彼此不重疊），飛的時候保持間距；到心情列後淡出、接著補格
+      const OFF = [[-64, 44], [0, -8], [64, -56]];
+      if (cr) for (let i = 0; i < HC.count; i++) {
+        const o = OFF[i % OFF.length], h = el('img', { src: icon('heart'), style: { position: 'absolute', width: '52px', height: '52px', pointerEvents: 'none', zIndex: 131 } }); h.dataset.name = 'casc-heart';
+        const dst = { x: cr.x + (i - (HC.count - 1) / 2) * 56, y: cr.y + cr.h / 2 + (i - (HC.count - 1) / 2) * 8 };   // 3 顆橫排，間距 56（愛心 52 寬，不重疊）
+        place(h, 52, { x: from.x + o[0], y: from.y + o[1] }, dst, HC.flySec * 1000, 350);   // 到了停 0.35 秒（＝補格動畫）再淡出
+      }
     }
+    if (out.mood) { const ms = HC.flySec * 1000; setTimeout(() => this.releaseMeter(), rm ? IN : ms); }   // 愛心到了（減少動態：淡入完成）才補格
     if (out.snack && V.pet) {
       const pr = rectOnStage(V.pet), it = imgEl(itemSrc('snack'), 0, 0, 72, 72, { zIndex: 131 }); it.dataset.name = 'casc-snack'; it.style.pointerEvents = 'none';
-      place(it, 72, from, { x: pr.x + pr.w / 2, y: pr.y + pr.h - 20 }, 800, 500);
+      place(it, 72, from, { x: pr.x + pr.w + 30, y: pr.y + pr.h - 36 }, SC.flySec * 1000, SC.holdSec * 1000);   // 小吉腳邊右側（wf24e 右上：零食在小吉右腳旁的地上，不壓到小吉）
     }
   },
   moodPulse() { if (!CUI.fly || BOT.on || !V.cellEls || reduceMotion()) return; const k = 'mood'; const cs = V.cellEls[k] || []; cs.forEach((c) => c.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 350 })); },
   tryB20() {   // B20（提醒型 8 秒，一次）：獎勵生效的關、第一次連 3 段以上並補上心情／零食之後；別的字幕還在就等下一步（otherRemind 最低優先）
     if (!CUI.b20 || BOT.on || !R || screen !== 'level' || !R.casc.b20Ready || tipSeen('B20') || !cascBonusOn(R.lv) || R.blockBoard) return;
     if (Caption.node && !Caption.node.classList.contains('hidden')) return;
+    const wait = (this.b20At || 0) - performance.now();
+    if (wait > 0) { if (!this.b20Timer) this.b20Timer = setTimeout(() => { this.b20Timer = null; this.tryB20(); }, wait + 20); return; }   // 補格動畫還沒播完：等它播完再試
     R.casc.b20Ready = false; markTip('B20'); Caption.show(tipText('B20'), 'remind');
   },
 };
@@ -1640,7 +1711,7 @@ async function trySwap(a, b) {
   }
   const settled = casc.settled(wave);                 // 一步只看最高段、只給一次獎勵（方案 C＝關掉就回 null）
   renderLeft();
-  if (settled && settled.mood) casc.moodPulse();
+  if (settled && settled.mood && !V.meterHold) casc.moodPulse();   // 愛心在飛時不先彈：補格動畫在愛心到了之後（releaseMeter）
   tutEvent('cleared');
   // 先判目標、再判狀態（同一步達標又歸零＝過關）
   if (goalDone(R)) { R.locked = false; levelComplete(); return; }
@@ -2268,16 +2339,18 @@ function rewardScreen(idx, rw) {
   root.appendChild(textEl(U('reward.title'), 560, 40, 760, 76));
   const card = el('div', { cls: 'card', style: box(640, 150, 700, 372) }); root.appendChild(card);
   card.appendChild(textEl(U('reward.got'), 0, 14, 692, 36));
-  const n = rewardRow(card, rw, 0, 62, 692);
+  // v0.9.5 wf24e：reward.cascadeSnack 放在「小吉今天得到」下面、物品上面；有這句時物品整排往下挪 32（金幣、成長句子不動，仍在原本位置）
+  const showCascLine = !!(rw.cascSnack && CUI.line);
+  if (showCascLine) { const t = textEl(U('reward.cascadeSnack'), 0, 56, 692, 36, { color: '#0E5A32', fontWeight: 'bold' }); t.dataset.name = 'reward-cascade-snack'; card.appendChild(t); }
+  const n = rewardRow(card, rw, 0, showCascLine ? 94 : 62, 692);
   if (!n) card.appendChild(textEl(U('reward.thanks'), 0, 110, 692, 40));
   // 金幣（uiCopy.reward.coins）與成長（growthUp／moodUp）
-  const coinRow = el('div', { cls: 'abs', style: box(0, 232, 692, 56, { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', fontSize: '44px' }) });
+  const coinRow = el('div', { cls: 'abs', style: box(0, showCascLine ? 252 : 232, 692, 56, { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', fontSize: '44px' }) });
   coinRow.dataset.name = 'reward-coins';
   coinRow.appendChild(el('img', { src: skinPath(SK.shop.coin), style: { width: '52px', height: '52px' } }));
   coinRow.appendChild(el('span', { text: U('reward.coins', { n: rw.coins }) }));
   card.appendChild(coinRow);
-  if (rw.growth.length) card.appendChild(textEl(rw.growth.map((g) => U('reward.' + g)).join('　'), 0, 300, 692, 36, { color: '#0E5A32' }));
-  if (rw.cascSnack && CUI.line) { const t = textEl(U('reward.cascadeSnack'), 0, rw.growth.length ? 332 : 300, 692, 36, { color: '#0E5A32' }); t.dataset.name = 'reward-cascade-snack'; card.appendChild(t); }   // v0.7.12：有因連續崩塌多拿零食才顯示（排版為工程假設）
+  if (rw.growth.length) card.appendChild(textEl(rw.growth.map((g) => U('reward.' + g)).join('　'), 0, showCascLine ? 316 : 300, 692, 36, { color: '#0E5A32' }));
   const mama = mamaEl('cheer', 60, 470, 360); root.appendChild(mama);
   const pet = petEl('happy', 330, 560, 300, 'breathe'); root.appendChild(pet);
   Caption.attach(root);
@@ -2675,7 +2748,7 @@ function showRoom(opt) {
       cardLayer.appendChild(c);
     });
   }
-  // v0.9.3 衣櫃翻頁（wf19f／g）：超過 4 件才出現；左 948,728,100×88、右 1224,728,100×88（樣式同小店 arrow_btn）；頁碼「n／m」1136,790 40 pt 粗體；
+  // v0.9.3 衣櫃翻頁（wf19f／g）：超過 4 件才出現；左 948,730,100×88、右 1224,730,100×88（樣式同小店 arrow_btn）；頁碼「n／m」1136,790 40 pt 粗體；
   //  第一頁不畫左箭頭、最後一頁不畫右箭頭（不灰、不畫禁用箭頭）；不靠滑動；不寫「上一頁／下一頁」。每次翻頁整層重畫。
   const pager = el('div', { cls: 'layer', style: { pointerEvents: 'none' } }); pager.dataset.name = 'wardrobe-pager'; root.appendChild(pager);
   function drawPager() {
@@ -2683,7 +2756,7 @@ function showRoom(opt) {
     [[-1, 948, 'room-prev'], [1, 1224, 'room-next']].forEach(([dir, x, name]) => {
       if ((dir < 0 && page === 0) || (dir > 0 && page === pages - 1)) return;
       const svg = '<svg width="52" height="80" viewBox="0 0 72 120"><path d="' + (dir < 0 ? 'M58 10 L14 60 L58 110' : 'M14 10 L58 60 L14 110') + '" fill="none" stroke="#2A2118" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      const b = button('', { x, y: 728, w: 100, h: 88, name, onTap: () => { page += dir; drawCards(); drawPager(); } });
+      const b = button('', { x, y: 730, w: 100, h: 88, name, onTap: () => { page += dir; drawCards(); drawPager(); } });
       b.style.pointerEvents = 'auto'; b.appendChild(el('div', { html: svg, style: { pointerEvents: 'none', display: 'flex' } })); pager.appendChild(b);
     });
     const pn = el('div', { cls: 'abs wardrobe-pageno', text: (page + 1) + '／' + pages, style: box(1036, 744, 200, 60, { fontSize: '40px', fontWeight: 'bold', textAlign: 'center', lineHeight: '60px' }) }); pager.appendChild(pn);   // 線框寫 1136,790＝文字基線；中心約 774
@@ -3051,6 +3124,7 @@ window.DEV = {
   cascPlan(p) { return applyCascadePlan(p); },
   reduce(on) { REDUCE_OVERRIDE = on === null || on === undefined ? null : !!on; return reduceMotion(); },
   cascFxState() { const n = (k) => document.querySelectorAll('[data-name="' + k + '"]').length; return { glow: n('casc-glow'), frame: n('casc-frame'), frameOut: n('casc-frame-out'), dots: n('casc-dot'), petals: n('casc-petal'), bubble: n('casc-bubble'), bubbleText: (document.querySelector('[data-name="casc-bubble"]') || {}).textContent || null, heart: n('casc-heart'), snack: n('casc-snack'), bounce: !!(V && V.bounce), particles: casc.particles, locked: R && R.locked, blocking: Array.from(document.querySelectorAll('[data-name^="casc-"]')).filter((n) => getComputedStyle(n).pointerEvents !== 'none').length, petActs: R && R.casc.petActs || 0 }; },
+  cascFxValues() { const V_ = casc.val(); return { values: V_, anim: (casc.anim || []).slice(), petalsDone: casc.petalsDone, glow: [2, 3, 4, 5].map((d) => casc.glowDef(d)), frame: casc.frameDef(), caps: casc.caps(), rm: casc.rm(), reward: V_.reward || {}, heartsCreated: null }; },
   cascUi(o) { if (o) Object.assign(CUI, o); return Object.assign({}, CUI); },
   cascSettle(depth) { return R && casc.settled(depth); },   // 測試用：直接以「這一步最高 depth 段」呼叫結算（讀表與上限）
   tutorialsSeen() { return S.tutorialsSeen.slice(); },
