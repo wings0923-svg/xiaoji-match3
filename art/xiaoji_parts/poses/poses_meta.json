@@ -1,0 +1,255 @@
+{
+ "pose_beg_stand": {
+  "bbox": [
+   283,
+   80,
+   741,
+   899
+  ],
+  "foot": [
+   514,
+   899
+  ],
+  "tail_root": [
+   613,
+   807
+  ]
+ },
+ "pose_carry_toy": {
+  "bbox": [
+   123,
+   100,
+   899,
+   899
+  ],
+  "foot": [
+   661,
+   899
+  ],
+  "tail_root": [
+   235,
+   566
+  ]
+ },
+ "pose_rub_legs": {
+  "bbox": [
+   66,
+   100,
+   957,
+   898
+  ],
+  "foot": [
+   555,
+   898
+  ],
+  "tail_root": [
+   848,
+   589
+  ]
+ },
+ "pose_lie_droop": {
+  "bbox": [
+   87,
+   553,
+   936,
+   899
+  ],
+  "foot": [
+   410,
+   899
+  ]
+ },
+ "pose_circle_back": {
+  "bbox": [
+   198,
+   101,
+   826,
+   898
+  ],
+  "foot": [
+   623,
+   898
+  ],
+  "tail_root": [
+   727,
+   515
+  ]
+ },
+ "pose_turn_34front": {
+  "bbox": [
+   116,
+   100,
+   907,
+   899
+  ],
+  "foot": [
+   621,
+   899
+  ],
+  "tail_root": [
+   214,
+   568
+  ]
+ },
+ "pose_sit_pant": {
+  "bbox": [
+   299,
+   100,
+   724,
+   899
+  ],
+  "foot": [
+   513,
+   899
+  ],
+  "tail_root": [
+   639,
+   811
+  ]
+ },
+ "pose_rest_eyes_closed": {
+  "bbox": [
+   87,
+   418,
+   936,
+   899
+  ],
+  "foot": [
+   416,
+   899
+  ]
+ },
+ "pose_beg_stand_hind": {
+  "bbox": [
+   276,
+   40,
+   748,
+   899
+  ],
+  "foot": [
+   622,
+   899
+  ],
+  "tail_root": [
+   637,
+   654
+  ]
+ },
+ "avatar_happy_static": {
+  "bbox": [
+   175,
+   50,
+   848,
+   989
+  ],
+  "foot": [
+   515,
+   989
+  ]
+ },
+ "pose_lie_headup": {
+  "bbox": [
+   88,
+   219,
+   935,
+   899
+  ],
+  "foot": [
+   196,
+   899
+  ],
+  "tail_root": [
+   830,
+   772
+  ],
+  "tail_rotation_limit_deg": 12,
+  "tail_bbox": [
+   825,
+   738,
+   937,
+   832
+  ]
+ },
+ "pose_shiver": {
+  "bbox": [
+   88,
+   411,
+   936,
+   899
+  ],
+  "foot": [
+   452,
+   899
+  ]
+ },
+ "pose_shake_water": {
+  "bbox": [
+   87,
+   148,
+   936,
+   899
+  ],
+  "foot": [
+   448,
+   899
+  ],
+  "tail_root": [
+   836,
+   610
+  ],
+  "tail_rotation_limit_deg": 12,
+  "prop_drops": "props/pose_shake_water_drops.png",
+  "tail_bbox": [
+   829,
+   574,
+   937,
+   677
+  ]
+ },
+ "pose_head_down": {
+  "bbox": [
+   87,
+   458,
+   936,
+   899
+  ],
+  "foot": [
+   366,
+   899
+  ],
+  "tail_root": [
+   852,
+   578
+  ],
+  "tail_rotation_limit_deg": 12,
+  "tail_bbox": [
+   843,
+   539,
+   937,
+   670
+  ]
+ },
+ "pose_carry_toy_squeaky_ball": {
+  "bbox": [
+   123,
+   100,
+   899,
+   899
+  ],
+  "foot": [
+   661,
+   899
+  ],
+  "tail_root": [
+   235,
+   566
+  ],
+  "prop_squeaky_ball_512": "props/pose_carry_toy_prop_squeaky_ball.png",
+  "prop_squeaky_ball_1024": "props/pose_carry_toy_prop_squeaky_ball_1024.png",
+  "prop_center_1024": [
+   758,
+   492
+  ],
+  "prop_diameter_1024": 215
+ }
+}

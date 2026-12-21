@@ -127,12 +127,13 @@ function resolveFor(id, items) {
 const skinPath = (f) => SK.base + f;
 // v0.7.17：商店道具若有多種尺寸的 PNG（manifest shopPng），挑最接近「顯示尺寸×2」的那張
 const shopSrc = (id, pt) => { const m = SK.shopPng && SK.shopPng[id]; if (m && pt) { const k = Object.keys(m).map(Number).sort((a, b) => Math.abs(a - 2 * pt) - Math.abs(b - 2 * pt))[0]; return skinPath(m[k]); } return skinPath(SK.shop[id]); };
-const artSrc = (id) => (SK.art && SK.art[id] ? skinPath(SK.art[id]) : SK.shop[id] ? skinPath(SK.shop[id]) : null);   // v0.9 線稿（小物、房間圖示）
+const artSrc = (id) => (SK.shopPng && SK.shopPng[id] && ['bento', 'water_bottle', 'cool_towel'].includes(id) ? shopSrc(id, 110) : SK.art && SK.art[id] ? skinPath(SK.art[id]) : SK.shop[id] ? skinPath(SK.shop[id]) : null);   // v0.9.9：劇情送禮格的便當／小水壺換真圖（AR-18／19）   // v0.9 線稿（小物、房間圖示）
 const IMG = {};
 function preload(cb) {
   const files = new Set();
   const walk = (o) => Object.values(o).forEach((v) => (typeof v === 'string' ? files.add(v) : walk(v)));
-  ['characters', 'tiles', 'items', 'overlays', 'furniture', 'scene', 'icons', 'shop'].forEach((k) => SK[k] && walk(SK[k]));
+  // IOS-7：characters（舊線稿 pet_*.svg／player_*.svg）不再預載——角色一律由 PetStage 真圖畫，只有 PetStage 不在時才由 <img> 退回線稿（那時才會載入）
+  (window.PetStage && PetStage.still ? ['tiles', 'items', 'overlays', 'furniture', 'scene', 'icons', 'shop'] : ['characters', 'tiles', 'items', 'overlays', 'furniture', 'scene', 'icons', 'shop']).forEach((k) => SK[k] && walk(SK[k]));
   let left = files.size + 1;
   files.forEach((f) => { const im = new Image(); im.onload = im.onerror = () => { if (--left === 0) cb(); }; im.src = skinPath(f); IMG[f] = im; });
   (window.PetStage ? window.PetStage.preload() : Promise.resolve()).then(() => { if (--left === 0) cb(); }, () => { if (--left === 0) cb(); });   // v0.7.17 小吉／媽媽部件圖
@@ -276,16 +277,36 @@ const Caption = {
 };
 
 // ---------------- 共用：小吉與媽媽 ----------------
-function petEl(face, x, y, h, cls) { return el('img', { cls: 'abs ' + (cls || ''), src: petSrc(face), style: box(x, y, h * 240 / 260, h, { objectFit: 'contain' }) }); }
-function mamaEl(pose, x, y, h, cls) { return el('img', { cls: 'abs ' + (cls || ''), src: playerSrc(pose), style: box(x, y, h * 200 / 300, h, { objectFit: 'contain' }) }); }
+// 追加（木耳試玩回饋）：舊線稿 SVG（pet_*.svg／player_*.svg）全部換成真圖（PetStage.still）。只有 PetStage 不在時才退回線稿。
+//   回傳的是包住舊線稿框的容器（canvas 在裡面、往外多留邊），呼叫端照舊可以設 dataset／加 class。
+function stillWrap(who, kind, x, y, w, h, cls, fallbackSrc) {
+  if (!(window.PetStage && PetStage.still)) return el('img', { cls: 'abs ' + (cls || ''), src: fallbackSrc, style: box(x, y, w, h, { objectFit: 'contain' }) });
+  const wrap = el('div', { cls: 'abs ' + (cls || ''), style: box(x, y, w, h, { pointerEvents: 'none' }) });
+  wrap.dataset.still = who;
+  const cv = PetStage.still({ parent: wrap, ui: C.petUi, who, kind, x: 0, y: 0, w, h });
+  // 舊寫法會改 img.src 換表情（小吉累了 F2 睡著、F3b 醒來）：容器提供同名的 src 屬性，改成換真圖姿勢
+  Object.defineProperty(wrap, 'src', { set(v) { const m = /(?:pet|player)_([a-z]+)\.svg/.exec(String(v)); cv.setKind(m ? m[1] : String(v)); }, get() { return cv.dataset.kind; } });
+  return wrap;
+}
+function petEl(face, x, y, h, cls) { return stillWrap('pet', face, x, y, h * 240 / 260, h, cls, petSrc(face)); }
+function mamaEl(pose, x, y, h, cls) { return stillWrap('mom', pose, x, y, h * 200 / 300, h, cls, playerSrc(pose)); }
 function floatHearts(parent, x, y, n) {
   for (let i = 0; i < (n || 3); i++) {
     const h = el('img', { cls: 'float-heart', src: icon('heart'), style: { left: px(x - 28 + (i - 1) * 50), top: px(y - 28), animationDelay: (i * 0.15) + 's' } });
     parent.appendChild(h); setTimeout(() => h.remove(), 2000);
   }
 }
+// v0.9.9 AR-01 客廳背景（UIUX §14P.2／handoff §17.2）：1366×1152 pt、左上 (0,0)，地平線 y=640；沒有圖時退回原本的色塊
+const v099Src = (k) => (SK.v099 && SK.v099[k] ? skinPath(SK.v099[k]) : null);
+function bgLiving(parent) {
+  const src = v099Src('bgLiving');
+  if (!src) return false;
+  const im = imgEl(src, 0, 0, 1366, 1152, { objectFit: 'fill' }); im.dataset.name = 'bg-living'; parent.appendChild(im);
+  return true;
+}
 function bgRoom(parent, opt) {
   opt = opt || {};
+  if (opt.living && bgLiving(parent)) return;
   parent.appendChild(el('div', { cls: 'abs', style: box(0, 0, 1366, 1024, { background: COL.wall }) }));
   parent.appendChild(el('div', { cls: 'abs', style: box(0, opt.floorY || 640, 1366, 1024 - (opt.floorY || 640), { background: COL.floor, borderTop: '6px solid #D8C391' }) }));
 }
@@ -331,8 +352,8 @@ function showHome(opts) {
   screen = 'home'; clearStage();
   catchUpFeatures();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: 640 });
-  root.appendChild(imgEl(skinPath(SK.scene.window), 760, 100, 300, 150));
+  bgRoom(root, { living: true, floorY: 640 });
+  root.appendChild(imgEl(v099Src('windowDay') || skinPath(SK.scene.window), 760, 100, 300, 150));   // v0.9.9 AR-02 白天窗戶：家 (760,100) 300×150
   // 位置標籤（非按鈕）
   const lab = el('div', { cls: 'label', style: box(24, 24, 300, 88, { fontSize: '40px' }) }, [el('img', { src: icon('home'), style: { width: '56px', height: '56px' } }), el('span', { text: U('labels.homeHere') })]);
   root.appendChild(lab);
@@ -340,7 +361,9 @@ function showHome(opts) {
   // 感情卡
   const aff = affectionCard(24, 146, 440, S.affection); root.appendChild(aff);
   // 媽媽與小吉
-  if (S.furniture.includes('rug')) root.appendChild(imgEl(skinPath(SK.furniture.rug), 330, 820, 320, 128));
+  if (S.furniture.includes('rug')) {   // v0.9.9 AR-26 小地毯：家 (150,794) 420×90，底邊 884
+    const rug = imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 150, 794, 420, 90); rug.dataset.name = 'home-rug'; root.appendChild(rug);
+  }
   // v0.7.17：家裡是完整版（跑、跳、轉圈＋媽媽互動、小步走），媽媽全身 408 pt、小吉 176 pt
   const HP = C.petUi.layout.home;
   const homeStage = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 740, h: 560 }, place: 'home', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
@@ -635,7 +658,7 @@ function petFaceFor(line) {
 // 劇情格角色：真圖（PetStage.storyChars）；PetStage 不在時退回線稿
 function storyChars(root) {
   const SC = C.story.chars;
-  if (window.PetStage && PetStage.storyChars) return PetStage.storyChars({ parent: root, ui: C.petUi, groundY: SC.groundY, momX: SC.momX, petX: SC.petX });
+  if (window.PetStage && PetStage.storyChars) return PetStage.storyChars({ parent: root, ui: C.petUi, groundY: SC.groundY, momX: SC.momX, petX: SC.petX, reduce: reduceMotion, speed: () => C.anim.speed, story: C.story.poses || {} });
   const mama = mamaEl('idle', 330, 460, 400), pet = petEl('happy', 750, 560, 300); root.appendChild(mama); root.appendChild(pet);
   return { mama, pet, setMom(p) { mama.src = playerSrc(p === 'cheer' ? 'cheer' : 'idle'); }, setPet(f) { pet.src = petSrc(f); },
     bob(w) { (w === 'mama' ? mama : pet).classList.add(w === 'jump' ? 'jump' : 'bob'); }, reset() { mama.classList.remove('bob'); pet.classList.remove('bob', 'jump'); } };
@@ -653,8 +676,8 @@ function storyBackground(root, kind) {
     root.appendChild(imgEl(skinPath(SK.scene.door), 1110, 250, 190, 356));
     root.appendChild(imgEl(skinPath(SK.scene.sun), 120, 40, 170, 170));
   } else {
-    bgRoom(root, { floorY: C.story.floorY });   // UIUX v0.9.8a §15：劇情格和家共用 AR-01，地平線 y=640（原 700）
-    if (S.furniture.includes('rug')) root.appendChild(imgEl(skinPath(SK.furniture.rug), 760, 790, 320, 128));   // wf10a／b：室內只畫地板線，不畫窗
+    bgRoom(root, { living: true, floorY: C.story.floorY });   // UIUX v0.9.8a §15：劇情格和家共用 AR-01，地平線 y=640（原 700）
+    if (S.furniture.includes('rug')) { const rug = imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 760, 800, 320, 69); rug.dataset.name = 'story-rug'; root.appendChild(rug); }   // wf10a／b：室內只畫地板線，不畫窗
   }
 }
 // 劇情過場（UIUX v0.6 §13、wf10a/b）：對話卡在上、角色在下；點任何地方前進；跳過要先確認
@@ -717,12 +740,14 @@ function playStory(lines, opt, done) {
     tag.innerHTML = ''; tag.style.background = ln.speaker === 'pet' ? '#1F3FA8' : ln.speaker === 'narrator' ? '#4A3F36' : COL.primary;
     tag.appendChild(el('span', { text: who }));
     txt.textContent = wrapLine(t, C.story.charsPerLine);
-    if (ln.speaker === 'player') { chars.setMom(/[！!]/.test(t) ? 'cheer' : 'smile'); chars.bob('mama'); }
-    if (ln.speaker === 'pet') { const f = petFaceFor(ln); chars.setPet(f); chars.bob(f === 'excited' ? 'jump' : 'pet'); }
+    // v0.9.9 劇情姿勢（UIUX §14P／handoff §17.2）：依這一格的 action 選 AR-07／08／09／15／16；有姿勢時不疊 bob／jump
+    const pose = chars.setFrame ? chars.setFrame(ln, i, lines) : null;
+    if (ln.speaker === 'player') { chars.setMom(pose && pose.mom ? pose.mom : /[！!]/.test(t) ? 'cheer' : 'smile'); if (!(pose && pose.mom)) chars.bob('mama'); }
+    if (ln.speaker === 'pet') { const f = petFaceFor(ln); chars.setPet(f); if (!(pose && pose.pet)) chars.bob(f === 'excited' ? 'jump' : 'pet'); }
     if (ln.speaker === 'narrator') chars.setPet(petFaceFor(ln));
     txt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     giftEl.style.display = 'none';
-    if (opt.giftFrame === i && opt.giftItem) showGift(opt.giftItem);
+    if (opt.giftFrame === i && opt.giftItem) { showGift(opt.giftItem); if (opt.giftItem !== 'bento' && chars.setMom) chars.setMom('gift'); }   // 媽媽 v4：劇情送禮那一格用整張「送禮物盒」姿勢（便當用送便當姿勢）
     if (opt.onFrame) opt.onFrame(i);
   }
   // UIUX v0.9 劇情裡遞道具的那一格（wf10c／wf10d）。出門用品／長久好物：圖卡 600,690,130×130（底 #FFF1CC、r24、圖 110 pt @610,700）
@@ -734,7 +759,8 @@ function playStory(lines, opt, done) {
     giftEl.innerHTML = ''; giftEl.style.display = 'block'; giftEl.dataset.item = id;
     const hang = !!DECOR().items[id] || allFeatures().some((f) => f.kind === 'shopDecor' && f.item === id);
     const src = artSrc(id);
-    if (hang) {
+    const heldByMom = id === 'bento' && chars.debug && chars.debug().st.mom === 'bento';   // v0.9.9 AR-15：便當在媽媽手上，不再畫便當盒圖卡與虛線箭頭（wf10c）
+    if (heldByMom) { /* 只留測試用名稱 */ } else if (hang) {
       giftEl.appendChild(el('div', { cls: 'abs', style: box(663, 440, 4, 40, { background: '#2A2118' }) }));
       if (src) giftEl.appendChild(imgEl(src, 565, 480, 200, 200));
     } else {
@@ -2445,7 +2471,8 @@ function celebrate(done) {
 function rewardRow(parent, rw, x, y, w) {
   const list = [];
   ['snack', 'feed', 'toy'].forEach((k) => { if (rw.items[k]) list.push({ src: itemSrc(k), label: U('reward.itemCount', { item: C.text.items[k], n: rw.items[k] }) }); });
-  rw.extras.forEach((e) => list.push({ src: e.type === 'furniture' && SK.furniture[e.id] ? skinPath(SK.furniture[e.id]) : null, label: e.type === 'action' ? U('affectionLevelUp.newAction', { item: e.name }) : e.name }));
+  rw.extras.forEach((e) => list.push({ src: e.type === 'furniture' && e.id === 'rug' && v099Src('rug') ? v099Src('rug') : e.type === 'furniture' && ROOM_REAL[e.id] && v099Src(ROOM_REAL[e.id]) ? v099Src(ROOM_REAL[e.id]) : e.type === 'furniture' && SK.furniture[e.id] ? skinPath(SK.furniture[e.id]) : null,   // v0.9.9 擺設真圖
+      label: e.type === 'action' ? U('affectionLevelUp.newAction', { item: e.name }) : e.name }));
   const cw = Math.min(260, (w - 40) / Math.max(1, list.length));
   list.forEach((it, i) => {
     const cx = x + 20 + cw * i;
@@ -2459,7 +2486,7 @@ function rewardScreen(idx, rw) {
   screen = 'reward'; clearStage();
   const lv = LEVELS[idx];
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: C.story.floorY });   // AR-01 與家共用，地平線 640（過關頁 wf05a／b）
+  bgRoom(root, { living: true, floorY: C.story.floorY });   // AR-01 與家共用，地平線 640（過關頁 wf05a／b）
   root.appendChild(homeButton(() => showHome()));
   root.appendChild(textEl(U('reward.title'), 560, 40, 760, 76));
   const card = el('div', { cls: 'card', style: box(640, 150, 700, 372) }); root.appendChild(card);
@@ -2531,7 +2558,7 @@ function rewardScreen(idx, rw) {
   function stage2(gave) {
     screen = 'reward2'; clearStage();
     const r2 = el('div', { cls: 'layer' }); stage.appendChild(r2); fadeIn(r2);
-    bgRoom(r2, { floorY: C.story.floorY });   // AR-01 與家共用，地平線 640
+    bgRoom(r2, { living: true, floorY: C.story.floorY });   // AR-01 與家共用，地平線 640
     r2.appendChild(homeButton(() => showHome()));
     r2.appendChild(textEl(gave ? U('reward.happy') : U('reward.later'), 560, 60, 760, 72));
     r2.appendChild(affectionCard(800, 190, 440, S.affection));
@@ -2551,7 +2578,7 @@ function levelUpScreen(lv, done, opt) {
   const crossed = (opt.crossed && opt.crossed.length) ? opt.crossed.slice() : [lv];
   screen = 'levelup'; clearStage();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: 820 });
+  bgRoom(root, { living: true, floorY: 820 });
   root.appendChild(homeButton(() => showHome()));
   const title = textEl(C.text.levelUpTitle, 183, 22, 1000, 72); root.appendChild(title);
   root.appendChild(textEl(U('affectionLevelUp.level', { n: lv }), 183, 108, 1000, 44));
@@ -2627,6 +2654,15 @@ function startTired(cause) {
   const T = { F2: F('F2').atSec[0], F3a: (beat('F3a') || F3).atSec[0], F3b: beat('F3b') ? beat('F3b').atSec[0] : F3.atSec[0] + 1.5, F4: F('F4').atSec[0] };
   const ov = el('div', { cls: 'layer', style: { zIndex: 130 } }); stage.appendChild(ov);
   const sky = el('div', { cls: 'abs', style: box(0, 0, 1366, 1024, { background: 'rgba(255,248,231,0)', transition: `background ${sec(1)}ms` }) }); ov.appendChild(sky);
+  // v0.9.9 AR-04／AR-05（UIUX §14P.2「小吉累了」wf06a）：F2 夜晚天空、F3a 晨曦、F3b 日出，整片鋪滿畫面（等比放大裁左右）；
+  //   月亮 68 pt、太陽 92 pt 是獨立透明層，位置照分鏡格（420×290）換算成畫面座標。沒有圖時退回原本的夜色＋線稿月亮／太陽。
+  const SKY = v099Src('skyNight') ? (() => {
+    const k = 1024 / 290, ox = (1366 - 420 * k) / 2;
+    const mkSky = (key, name) => { const im = imgEl(v099Src(key), 0, 0, 1366, 1024, { objectFit: 'cover', opacity: 0, transition: `opacity ${sec(0.8)}ms` }); im.dataset.name = name; ov.appendChild(im); return im; };
+    const orb = (key, size, cx, cy, name) => { const im = imgEl(v099Src(key), ox + cx * k - size / 2, cy * k - size / 2, size, size, { opacity: 0, transition: `opacity ${sec(0.8)}ms` }); im.dataset.name = name; ov.appendChild(im); return im; };
+    return { night: mkSky('skyNight', 'tired-sky-night'), dawn: mkSky('skyDawn', 'tired-sky-dawn'), sunrise: mkSky('skySunrise', 'tired-sky-sunrise'),
+      moon: orb('moon', 68 * k, 330, 70, 'tired-moon'), sunA: orb('sun', 92 * k, 70, 150, 'tired-sun-f3a'), sunB: orb('sun', 92 * k, 330, 70, 'tired-sun-f3b') };
+  })() : null;
   const moon = imgEl(skinPath(SK.scene.moon), 1000, 90, 180, 180, { opacity: 0 }); ov.appendChild(moon);
   const stars = el('div', { cls: 'layer', style: { opacity: 0 } }); ov.appendChild(stars);
   [[200, 120], [420, 80], [640, 160], [860, 60], [300, 260], [1200, 300], [760, 280]].forEach(([x, y]) => stars.appendChild(el('div', { cls: 'abs', style: box(x, y, 12, 12, { background: '#FFF6D8', borderRadius: '50%' }) })));
@@ -2646,19 +2682,25 @@ function startTired(cause) {
   pet.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05,0.95)' }, { transform: 'scale(1)' }], { duration: 1000 });
   timers.push(setTimeout(() => {               // F2 夜晚睡著
     sky.style.background = COL.night; moon.style.transition = stars.style.transition = bed.style.transition = `opacity ${sec(1)}ms`;
-    moon.style.opacity = 1; stars.style.opacity = 1; bed.style.opacity = 1;
+    if (SKY) { SKY.night.style.opacity = 1; SKY.moon.style.opacity = 1; moon.style.opacity = 0; stars.style.opacity = 0; }
+    else { moon.style.opacity = 1; stars.style.opacity = 1; }
+    bed.style.opacity = 1;
     pet.src = petSrc('sleep'); pet.style.top = '340px';
     setCap(frameText('F2', cause), frameAction(F('F2'), cause), true, 'F2');
   }, atMs(T.F2)));
   timers.push(setTimeout(() => {               // F3a 月落日升（「天亮了」）
     sky.style.transition = `background ${sec(1.5)}ms`; sky.style.background = '#F6D7A4';
-    moon.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(520px)', opacity: 0 }], { duration: sec(1.5), fill: 'forwards' });
-    sun.style.opacity = 1; sun.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-560px)' }], { duration: sec(1.5), fill: 'forwards' });
+    if (SKY) { SKY.night.style.opacity = 0; SKY.moon.style.opacity = 0; SKY.dawn.style.opacity = 1; SKY.sunA.style.opacity = 1; }
+    else {
+      moon.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(520px)', opacity: 0 }], { duration: sec(1.5), fill: 'forwards' });
+      sun.style.opacity = 1; sun.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-560px)' }], { duration: sec(1.5), fill: 'forwards' });
+    }
     stars.style.opacity = 0;
     setCap(frameText('F3', cause), frameAction(F3, cause), false, 'F3a');
   }, atMs(T.F3a)));
   timers.push(setTimeout(() => {               // F3b 天亮：兩條逐格亮到本關開局值（同一句「天亮了」）
     sky.style.background = '#FFF3D6'; pet.src = petSrc('excited'); pet.classList.add('bob');
+    if (SKY) { SKY.dawn.style.opacity = 0; SKY.sunA.style.opacity = 0; SKY.sunrise.style.opacity = 1; SKY.sunB.style.opacity = 1; }
     meters.style.opacity = 1; cap.dataset.frame = 'F3b';
     const iconK = { mood: 'heart', stamina: 'bolt' };
     let d = 0;
@@ -2696,7 +2738,7 @@ function retryScreen(idx, startVals, cause) {
   const lv = LEVELS[idx];
   const root = el('div', { cls: 'layer' }); stage.appendChild(root);
   root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
-  bgRoom(root, { floorY: 880 });
+  bgRoom(root, { living: true, floorY: 880 });
   root.appendChild(homeButton(() => showHome()));
   root.appendChild(textEl(C.text.retryTitle, 383, 14, 600, 64));
   root.appendChild(textEl(levelTitle(lv), 383, 100, 600, 36));
@@ -2723,11 +2765,11 @@ function retryScreen(idx, startVals, cause) {
 function showRoomGift(id, tip, notes) {
   screen = 'room'; clearStage();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: 640 });
-  root.appendChild(imgEl(skinPath(SK.scene.window), 760, 100, 300, 150));
+  bgRoom(root, { living: true, floorY: 640 });
+  root.appendChild(imgEl(v099Src('windowDay') || skinPath(SK.scene.window), 590, 135, 250, 125));   // v0.9.9 AR-02：房間 (590,135) 250×125
   root.appendChild(homeButton(() => showHome({ noDialog: true })));
   root.appendChild(el('div', { cls: 'abs', text: U('labels.room'), style: box(383, 22, 600, 76, { fontSize: '64px', fontWeight: 'bold', textAlign: 'center' }) }));
-  if (S.furniture.includes('rug')) { root.appendChild(el('div', { cls: 'abs', style: box(150, 846, 420, 36, { background: '#C9A96B', borderRadius: '18px', fontSize: '24px', fontWeight: 'bold', textAlign: 'center', lineHeight: '36px' }), text: catalogName('rug') })); }
+  if (S.furniture.includes('rug')) { root.appendChild(imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 150, 794, 420, 90)); }   // v0.9.9 AR-26（原本是寫著名字的褐色色塊）
   const src = artSrc(id);
   if (src) root.appendChild(imgEl(src, 560, 690, 360, 360));
   root.appendChild(petEl('sleep', 640, 600, 240));
@@ -2755,6 +2797,9 @@ const ROOM_FALLBACK = [[700, 300], [560, 300], [700, 440], [560, 440], [820, 300
 const YARD_ORDER = ['garden_gate', 'flower_bed', 'bamboo_chair', 'clothesline', 'stone_path', 'doghouse', 'round_pond', 'osmanthus', 'pinwheel'];   // wf19c：由左到右、由上到下，沒拿到的點不畫
 const HEAD_OUTFITS = ['straw_hat', 'knit_hat', 'bow_clip'];
 const YARD_PET = { x: 255, y: 718, h: 270 };   // 院子小吉（前景草地、整隻看得到、不擋最下一排名牌）
+// v0.9.9 房間擺設真圖（handoff §17.2）：水碗 (640,760) 120×120、盆栽 (620,140) 100×100、木頭玩具籃 (766,770) 140×110（暫定 #14）；名稱牌在物件下方
+const ROOM_REAL = { water_bowl: 'waterBowl', window_plant: 'windowPlant', wood_toy_basket: 'toyBasket' };
+const ROOM_REAL_SLOT = { water_bowl: [640, 760, 120, 120, 884], window_plant: [620, 140, 100, 100, 244], wood_toy_basket: [766, 770, 140, 110, 886] };
 const roomStageOf = (id) => ((D.tuning.catalog || {})[id] || {}).stage || '';
 function roomArt(id) { return artSrc(id) || (SK.furniture && SK.furniture[id] ? skinPath(SK.furniture[id]) : null); }
 function artOrChar(id, x, y, w, h, parent) {
@@ -2778,7 +2823,7 @@ function showRoom(opt) {
   if (!own.living.length && !own.yard.length && !own.ward.length) { Caption.show(U('home.roomSoon'), 'remind'); return; }
   screen = 'room'; clearStage();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  root.appendChild(el('div', { cls: 'abs', style: box(0, 0, 1366, 1024, { background: COL.wall }) }));   // 牆色一整面；地板只在客廳場地才畫（wf19c 院子時右下是奶油底）
+  if (!bgLiving(root)) root.appendChild(el('div', { cls: 'abs', style: box(0, 0, 1366, 1024, { background: COL.wall }) }));   // v0.9.9 AR-01 客廳背景；牆色一整面；地板只在客廳場地才畫（wf19c 院子時右下是奶油底）
   const hasYard = own.yard.length > 0;
   let where = 'living';
   const world = el('div', { cls: 'layer', style: { pointerEvents: 'none' } }); world.dataset.name = 'room-world'; root.appendChild(world);
@@ -2803,19 +2848,26 @@ function showRoom(opt) {
       world.appendChild(wear); refreshWear();
       return;
     }
-    world.appendChild(el('div', { cls: 'abs', style: box(0, 640, 1366, 384, { background: COL.floor, borderTop: '6px solid #D8C391' }) }));
-    world.appendChild(el('div', { cls: 'abs', style: box(590, 130, 250, 130, { background: '#CFE8F7', border: '4px solid #2A2118', borderRadius: '12px', boxSizing: 'border-box' }) }));
-    world.appendChild(el('div', { cls: 'abs', style: box(713, 130, 4, 130, { background: '#2A2118' }) }));
+    if (!v099Src('bgLiving')) world.appendChild(el('div', { cls: 'abs', style: box(0, 640, 1366, 384, { background: COL.floor, borderTop: '6px solid #D8C391' }) }));
+    if (v099Src('windowDay')) { const wd = imgEl(v099Src('windowDay'), 590, 135, 250, 125); wd.dataset.name = 'room-window'; world.appendChild(wd); }   // v0.9.9 AR-02 房間 (590,135) 250×125
+    else {
+      world.appendChild(el('div', { cls: 'abs', style: box(590, 130, 250, 130, { background: '#CFE8F7', border: '4px solid #2A2118', borderRadius: '12px', boxSizing: 'border-box' }) }));
+      world.appendChild(el('div', { cls: 'abs', style: box(713, 130, 4, 130, { background: '#2A2118' }) }));
+    }
     if (own.living.includes('rug')) {
-      world.appendChild(el('div', { cls: 'abs', style: box(60, 846, 360, 34, { background: '#C9A96B', borderRadius: '18px' }) }));
-      world.appendChild(textEl(catalogName('rug'), 60, 884, 360, 24, { fontWeight: 'bold' }));
+      if (v099Src('rug')) { const rg = imgEl(v099Src('rug'), 60, 807, 360, 77); rg.dataset.name = 'room-rug'; world.appendChild(rg); }   // v0.9.9 AR-26 房間 (60,807) 360×77，底邊 884
+      else world.appendChild(el('div', { cls: 'abs', style: box(60, 846, 360, 34, { background: '#C9A96B', borderRadius: '18px' }) }));
+      world.appendChild(textEl(catalogName('rug'), 60, 888, 360, 28, { fontWeight: 'bold' }));   // 名稱在地毯下方，基線約 y=910
     }
     let fb = 0;
     own.living.filter((id) => id !== 'rug').forEach((id) => {
       const s = ROOM_SLOTS[id]; let x, y, w, ty;
       if (s) [x, y, w, ty] = s; else { const f = ROOM_FALLBACK[fb++ % ROOM_FALLBACK.length]; x = f[0]; y = f[1]; w = 110; ty = y + 114; }
       const node = el('div', { cls: 'abs', style: box(0, 0, 1366, 1024) }); node.dataset.name = 'room-' + id;
-      artOrChar(id, x, y, w, w, node); nameTag(node, id, x + w / 2, ty); world.appendChild(node);
+      const real = ROOM_REAL[id] && v099Src(ROOM_REAL[id]);
+      if (real) { const [rx, ry, rw, rh, rty] = ROOM_REAL_SLOT[id]; const im = imgEl(real, rx, ry, rw, rh); node.appendChild(im); nameTag(node, id, rx + rw / 2, rty); }
+      else { artOrChar(id, x, y, w, w, node); nameTag(node, id, x + w / 2, ty); }
+      world.appendChild(node);
     });
     { const pt = petEl('happy', 245, 585, 300, 'breathe'); pt.dataset.name = 'room-pet'; world.appendChild(pt); }
     world.appendChild(wear); refreshWear();
@@ -3097,7 +3149,7 @@ function toggleRow(x, y, w, h, label, key, onChange) {
 function showSettings() {
   screen = 'settings'; clearStage();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: 880 });
+  bgRoom(root, { living: true, floorY: 880 });
   root.appendChild(homeButton(() => showHome()));
   root.appendChild(textEl(C.text.settingsTitle, 383, 14, 600, 64));
   C.text.settingsRows.forEach(([k, label], i) => root.appendChild(toggleRow(440, 116 + 116 * i, 900, 96, label, k)));
@@ -3126,7 +3178,7 @@ function recallScreen(focusIdx) {
   if (focusIdx != null) { const k = list.findIndex((e) => e.idx === focusIdx); if (k >= 0) recallPos = k; }
   recallPos = Math.max(0, Math.min(list.length - 1, recallPos));
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: 640 });
+  bgRoom(root, { living: true, floorY: 640 });
   root.appendChild(homeButton(() => showHome()));
   root.appendChild(textEl(U('storyRecall.entry'), 283, 12, 800, 56));
   root.appendChild(textEl(C.text.recallSub, 383, 82, 600, 32, { color: '#5A4C3C' }));
@@ -3198,7 +3250,7 @@ function homeDialog(root, id, aff) {
     const txt = c.reaction || (c.petAction ? '（' + c.petAction + '）' : C.text.dialogFallbackReaction);
     card.appendChild(textEl(txt, 0, 160, 988, 64, { textAlign: 'center' }));
     const face = faceFor(c.petAction);
-    card.appendChild(imgEl(petSrc(face), 380, 280, 240, 260, { objectFit: 'contain' }));
+    card.appendChild(stillWrap('pet', face, 380, 280, 240, 260, '', petSrc(face)));   // 追加：家裡短選項的反應原本是舊線稿小吉
     floatHearts(card, 500, 500, 3);
     if (c.reaction && c.petAction) card.appendChild(textEl('（' + c.petAction + '）', 0, 560, 988, 36, { color: '#5A4C3C' }));
     card.appendChild(button(C.text.dialogOk, { kind: 'primary', x: 200, y: 640, w: 600, h: 128, font: 72, name: 'dlg-ok', onTap: () => {

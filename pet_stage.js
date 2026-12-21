@@ -9,7 +9,9 @@
   'use strict';
   const RC = window.PET_RIG_CONFIG, META = window.PET_ART_META;
   if (META.xiaoji && !META.xiaoji.prop_plush && META.xiaoji.pose_carry_toy_prop_plush) META.xiaoji.prop_plush = META.xiaoji.pose_carry_toy_prop_plush;   // 叼玩具放下的布偶（同一張 props 圖）
-  const ART = 'art/';
+  // 角色拆件放在原型資料夾內 skins/<skin>/rig_art/（原本 ../art/，只打包 prototype/ 推 GitHub Pages 會 404）
+  const SKINDIR = 'skins/' + ((window.CONFIG && CONFIG.skin) || 'lineart') + '/';
+  const ART = SKINDIR + 'rig_art/';
   const TAU = Math.PI * 2, smooth = (x) => x * x * (3 - 2 * x), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
@@ -32,9 +34,16 @@
     for (const n of ['pose_sleepy', 'pose_lie_droop', 'pose_rest_eyes_closed', 'avatar_happy_static']) L.push([n, 'xiaoji_parts/poses/' + n + '.png']);
     for (const k of SWAY) L.push(['rub_sway_' + k + '_body', 'xiaoji_parts/poses/rub_sway/rub_sway_' + k + '_body.png'], ['rub_sway_' + k + '_tail', 'xiaoji_parts/poses/rub_sway/rub_sway_' + k + '_tail.png']);
     L.push(['prop_plush', 'xiaoji_parts/poses/props/pose_carry_toy_prop_plush.png']);
-    for (const n of META.momRig.order) L.push([n, 'mom_parts/front/' + n + '.png']);
+    for (const n of META.momRig.order) L.push([n, SKINDIR + 'mom_v4/front/' + n + '.png', 'mom_parts/front/' + n + '.png']);   // 媽媽 v4 定稿拆件
     L.push(['hint_bubble', 'ui_hint_bubble/hint_bubble@3x.png']);
-    loadP = Promise.all(L.map(([n, f]) => new Promise((res) => { const im = new Image(); im.onload = () => { IM[n] = im; res(); }; im.onerror = () => { MISSING.push(f); res(); }; im.src = ART + f; })));
+    // v0.9.9 劇情姿勢（AR-07／08／09／15／16）：從 skins/<skin>/v099/ 載入（原型資料夾內，打包 GitHub Pages 不會 404）
+    const V = 'skins/' + ((window.CONFIG && CONFIG.skin) || 'lineart') + '/v099/';
+    const LV = [];
+    for (const n of ['pose_shiver', 'pose_shake_water', 'pose_head_down', 'pose_carry_toy_squeaky_ball', 'pose_shake_water_body', 'pose_shake_water_tail', 'pose_head_down_body', 'pose_head_down_tail', 'pose_shake_water_drops']) LV.push([n, V + n + '.png']);
+    // 媽媽 v4 整張無縫全身姿勢（AR-65 歡呼、AR-66 指向、AR-67 揮手、AR-15 送便當、送禮物）
+    for (const n of ['mom_pose_cheer', 'mom_pose_point', 'mom_pose_wave', 'mom_pose_bento', 'mom_pose_gift']) LV.push([n, SKINDIR + 'mom_v4/poses/' + n + '.png']);
+    const one = (n, src, f, alt) => new Promise((res) => { const im = new Image(); im.onload = () => { IM[n] = im; res(); }; im.onerror = () => { if (alt) { alt = null; im.src = alt; return; } MISSING.push(f); res(); }; im.src = src; });
+    loadP = Promise.all(L.map(([n, f, alt]) => one(n, f.indexOf('skins/') === 0 ? f : ART + f, f, alt ? ART + alt : null)).concat(LV.map(([n, f]) => one(n, f, f))));
     return loadP;
   }
 
@@ -168,7 +177,18 @@
 
   // ---------- 媽媽分件（mom_rig.json；upper 臂在軀幹後面＝order 已排好） ----------
   const MOM_LIM = { mom_head: [-10, 10], mom_torso: [-4, 4], mom_lower_body: [-3, 3], mom_arm_R_upper: [-5, 60], mom_arm_R_fore: [-10, 120], mom_arm_L_upper: [-60, 5], mom_arm_L_fore: [-120, 10], mom_hand_R: [-15, 15], mom_hand_L: [-15, 15] };
-  const MOM_ANCHOR = [501, 1005];
+  const MOM_ANCHOR = [502, 1005];   // 媽媽 v4：身體中心 x=502、腳底 y=1005（art/mom_parts/poses_meta.json）
+  // 媽媽 v4 整張姿勢：這些姿勢一律畫整張圖，不用拆件旋轉手臂
+  const MOM_FULL = { cheer: 'mom_pose_cheer', point: 'mom_pose_point', wave: 'mom_pose_wave', bento: 'mom_pose_bento', gift: 'mom_pose_gift' };
+  function momFull(k) { const n = MOM_FULL[k]; return n && IM[n] ? n : null; }
+  function drawMomImage(ctx, name, x, gy, s, opt) {   // 中心 x=502 對 x、腳底 y=1005 對 gy（和拆件待機同一個錨點，切換不位移）
+    const m = mul(mul(T(x, gy), Sc(s, s)), T(-MOM_ANCHOR[0], -MOM_ANCHOR[1]));
+    const b = box0(); grow(b, m, (META.momPose || {})[name] || [0, 0, 1024, 1024]);
+    if (IM[name] && !(opt && opt.measureOnly)) { ctx.save(); ctx.setTransform(...m); ctx.drawImage(IM[name], 0, 0); ctx.restore(); }
+    const hb = META.mom.mom_head; b.face = { x: x, y: gy + ((hb[1] + hb[3]) / 2 - MOM_ANCHOR[1]) * s };
+    b.bodyX1 = b.x1;
+    return b;
+  }
   function drawMom(ctx, mp, x, gy, s, opt) {   // mp：{ angles, eyes, mouth }；opt.only／opt.skip：只畫／不畫某些件
     const R = META.momRig, b = box0(); opt = opt || {};
     const ang = {}; for (const k in mp.angles) { const l = MOM_LIM[k]; ang[k] = l ? clamp(mp.angles[k], l[0], l[1]) : 0; }
@@ -210,7 +230,7 @@
     const bub = document.createElement('div'); bub.className = 'abs'; bub.dataset.name = 'pet-hint-bubble';
     const BS = ui.bubble.scale, BW = 64 * BS, BH = 78 * BS;
     Object.assign(bub.style, { left: '0px', top: '0px', width: BW + 'px', height: BH + 'px', opacity: '0', pointerEvents: 'none', transition: 'opacity ' + ui.bubble.fadeSec + 's linear', zIndex: 20 });
-    const bimg = document.createElement('img'); bimg.src = ART + 'ui_hint_bubble/hint_bubble@3x.png'; Object.assign(bimg.style, { position: 'absolute', left: '0', top: '0', width: BW + 'px', height: BH + 'px' }); bub.appendChild(bimg);
+    const bimg = document.createElement('img'); bimg.src = ART + 'ui_hint_bubble/hint_bubble@3x.png'; bimg.onerror = () => { bimg.onerror = null; bimg.src = 'art/ui_hint_bubble/hint_bubble@3x.png'; }; Object.assign(bimg.style, { position: 'absolute', left: '0', top: '0', width: BW + 'px', height: BH + 'px' }); bub.appendChild(bimg);
     const icons = {};
     ['stamina', 'mood'].forEach((k) => { const im = document.createElement('img'); im.src = o.itemSrc(ui.bubble.icon[k]); im.dataset.icon = k; const c = ui.bubble.circleCenter, sz = ui.bubble.iconPt; Object.assign(im.style, { position: 'absolute', left: (c[0] * BS - sz / 2) + 'px', top: (c[1] * BS - sz / 2) + 'px', width: sz + 'px', height: sz + 'px', opacity: '0', transition: 'opacity ' + ui.bubble.fadeSec + 's linear' }); bub.appendChild(im); icons[k] = im; });
     (o.bubbleParent || o.parent).appendChild(bub);
@@ -521,14 +541,17 @@
       const pets = []; if (fp) fp.pet.forEach((d) => pets.push(Object.assign({}, d, { alpha: (d.alpha == null ? 1 : d.alpha) * (1 - k) }))); fc.pet.forEach((d) => pets.push(Object.assign({}, d, { alpha: (d.alpha == null ? 1 : d.alpha) * (fp ? k : 1) })));
       const drawPets = () => { let mainB = null, mainA = -1, all = null; pets.forEach((d) => { const b = drawPet(C2, d, s, ui); if (!b) return; if (d.alpha > mainA) { mainA = d.alpha; mainB = b; } if (d.alpha > 0.05) all = all ? { x0: Math.min(all.x0, b.x0), y0: Math.min(all.y0, b.y0), x1: Math.max(all.x1, b.x1), y1: Math.max(all.y1, b.y1) } : b; }); (fc.extras || []).forEach((d) => drawPet(C2, d, s, ui)); return { mainB, all }; };
       let mb, pb;
-      if (behind) { pb = drawPets(); mb = drawMom(C2, mp, mx, mg, ms, handOver ? { skip: HAND_R } : null); }
-      else { mb = drawMom(C2, mp, mx, mg, ms, handOver ? { skip: HAND_R } : null); }
+      // 過關頁平常＝媽媽 v4 整張歡呼（AR-65）；小吉來互動（點頭、摸頭）時才回到拆件做動作
+      const fullIdle = !fc.mom && momFull(Lp.momIdle);
+      const DM = (opt) => fullIdle ? drawMomImage(C2, fullIdle, mx, mg, ms, opt) : drawMom(C2, mp, mx, mg, ms, opt);
+      if (behind) { pb = drawPets(); mb = DM(handOver ? { skip: HAND_R } : null); }
+      else { mb = DM(handOver ? { skip: HAND_R } : null); }
       if (Lp.floorBand) { ctx.setTransform(DPR, 0, 0, DPR, -rect.x * DPR, -rect.y * DPR); const fb = Lp.floorBand; ctx.fillStyle = fb.color; ctx.fillRect(xs(fb.x0) < xs(fb.x1) ? xs(fb.x0) : xs(fb.x1), fb.y0, Math.abs(xs(fb.x1) - xs(fb.x0)), fb.y1 - fb.y0); ctx.fillStyle = fb.line; ctx.fillRect(Math.min(xs(fb.x0), xs(fb.x1)), fb.y0, Math.abs(xs(fb.x1) - xs(fb.x0)), 3); }
       if (!behind) pb = drawPets();
-      if (handOver) drawMom(C2, mp, mx, mg, ms, { only: HAND_R });
+      if (handOver && !fullIdle) drawMom(C2, mp, mx, mg, ms, { only: HAND_R });
       // 媽媽看得到的外框（關內：地板帶以上）
       if (Lp.floorBand) mb.y1 = Math.min(mb.y1, Lp.floorBand.y0);
-      mb.bodyX1 = drawMom(C2, mp, mx, mg, ms, { measureOnly: true, only: /^mom_(torso|lower_body|head|hair)$/ }).x1;   // 媽媽身體右緣（不含伸出去摸頭的手）
+      mb.bodyX1 = fullIdle ? mb.bodyX1 : drawMom(C2, mp, mx, mg, ms, { measureOnly: true, only: /^mom_(torso|lower_body|head|hair)$/ }).x1;   // 媽媽身體右緣（不含伸出去摸頭的手）
       S.momBox = mb; S.lastBox = pb.all; S.mainBox = pb.mainB; S.frames++;
       stats(pb.all, mb, fc, fp);
       updateBubble(pb.mainB);
@@ -597,35 +620,155 @@
     return api;
   }
   // v0.9.8／v0.9.8a 劇情格：靜態真圖（媽媽 mom_smile／cheer 408 pt、小吉 front_idle；開心時 side_happy），腳底 groundY、外框中心 momX／petX
+  // v0.9.9：依該格 action 換 AR-07 發抖（單層、輕微水平微震）、AR-08 甩水（tail→body→水珠；尾巴繞 836,610 ≤±12°）、
+  //   AR-09 低頭（tail→body；尾巴繞 852,578 ≤±12°）、AR-16 叼揪揪球（合成圖）、AR-15 媽媽遞便當（mom_pose_bento，與 mom_pose_gift 同對位）。
+  //   姿勢以外框中心對 petX、腳底對 groundY（920）。減少動態：尾巴 ±6°、不微震、水珠靜止。
+  const STORY_IMG_POSE = { shiver: 'pose_shiver', shake: 'pose_shake_water', headDown: 'pose_head_down', carryBall: 'pose_carry_toy_squeaky_ball' };
   function storyChars(o) {
     const ui = o.ui, HP = ui.layout.home, DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const SP = o.story || {};
+    const rules = SP.rules || [['發抖', 'shiver'], ['甩水|甩毛', 'shake'], ['低頭|聞', 'headDown'], ['叼著揪揪球', 'carryBall']];
+    const reduce = () => !!(o.reduce && o.reduce());
+    const spd = () => (o.speed ? o.speed() : 1) || 1;
     const mk = () => { const cv = document.createElement('canvas'); cv.className = 'abs pet-stage story-char'; cv.dataset.name = 'story-chars';
       Object.assign(cv.style, { left: '0px', top: '0px', width: '1366px', height: '1024px', pointerEvents: 'none', transformOrigin: '50% 90%' });
       cv.width = Math.round(1366 * DPR); cv.height = Math.round(1024 * DPR); o.parent.appendChild(cv); return cv; };
     const cvM = mk(), cvP = mk(); cvM.dataset.name = 'story-mom'; cvP.dataset.name = 'story-pet';
-    const st = { mom: 'smile', pet: 'front_idle', ready: false };
+    const st = { mom: 'smile', pet: 'front_idle', pose: null, ready: false, tailDeg: 0, shakeDx: 0, drops: false };
     const boxes = {};
-    function paint() {
+    const imgPose = (k) => { const n = STORY_IMG_POSE[k]; return n && IM[n] ? n : null; };
+    function drawImgPose(ctx, name, cx, gy, s, dx, tailDeg) {
+      const bb = META.xiaoji[name] || META.xiaoji[name + '_body'];
+      const m = placeM({ cx, gy, dx: dx || 0 }, (bb[0] + bb[2]) / 2, bb[3], s);
+      const b = box0();
+      const draw = (key, mm) => { grow(b, mm, META.xiaoji[key]); if (IM[key]) { ctx.save(); ctx.setTransform(...mm.map((v, i) => (i < 4 ? v * DPR : v * DPR))); ctx.drawImage(IM[key], 0, 0); ctx.restore(); } };
+      if (IM[name + '_body'] && IM[name + '_tail']) {
+        const tr = (META.poses[name] || {}).tail_root || [0, 0];
+        draw(name + '_tail', mul(m, rotAbout(tr[0], tr[1], tailDeg || 0)));
+        draw(name + '_body', m);
+      } else draw(name, m);
+      return b;
+    }
+    function paint(t) {
       if (!st.ready) return;
       const ms = HP.momHeightPt / ui.momArtHeightPx, s = ms * HP.petMomRatio;
-      const ctxM = cvM.getContext('2d'); ctxM.setTransform(DPR, 0, 0, DPR, 0, 0); ctxM.clearRect(0, 0, 1366, 1024);
-      const pose = (ui.momPoses || {})[st.mom] || { eyes: 'smile', mouth: 'smile', angles: {} };
-      boxes.mom = drawMom(ctxM, { angles: pose.angles || {}, eyes: pose.eyes, mouth: pose.mouth, handR: pose.handR, handL: pose.handL }, o.momX, o.groundY, ms);
-      const ctxP = cvP.getContext('2d'); ctxP.setTransform(DPR, 0, 0, DPR, 0, 0); ctxP.clearRect(0, 0, 1366, 1024);
-      const e = { tailHz: 0, tailAmp: 0, eye: 'open', mouth: 'closed' };
-      const d = { kind: 'rig', P: rigPose(st.pet, 0, e), cx: o.petX, gy: o.groundY, flip: st.pet === 'side_happy' ? -1 : 1 };
-      boxes.pet = drawPet(ctxP, d, s, ui);
+      const ctxM = cvM.getContext('2d'); ctxM.setTransform(1, 0, 0, 1, 0, 0); ctxM.clearRect(0, 0, cvM.width, cvM.height);
+      const fullM = momFull(st.mom);
+      if (fullM) {   // 媽媽 v4 整張姿勢（bento／cheer／point／wave／gift）：錨點同拆件待機
+        ctxM.setTransform(DPR, 0, 0, DPR, 0, 0);
+        boxes.mom = drawMomImage(ctxM, fullM, o.momX, o.groundY, ms);
+      } else {
+        ctxM.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const pose = (ui.momPoses || {})[st.mom] || { eyes: 'smile', mouth: 'smile', angles: {} };
+        boxes.mom = drawMom(ctxM, { angles: pose.angles || {}, eyes: pose.eyes, mouth: pose.mouth, handR: pose.handR, handL: pose.handL }, o.momX, o.groundY, ms);
+      }
+      const ctxP = cvP.getContext('2d'); ctxP.setTransform(1, 0, 0, 1, 0, 0); ctxP.clearRect(0, 0, cvP.width, cvP.height);
+      const pn = st.pose && imgPose(st.pose);
+      if (pn) {
+        boxes.pet = drawImgPose(ctxP, pn, o.petX, o.groundY, s, st.shakeDx, st.tailDeg);
+        if (st.pose === 'shake' && IM.pose_shake_water_drops) {
+          const w = SP.dropsWidthPt || 300, k = w / 512, cy = SP.dropsCenterY || 700;
+          const bob = reduce() ? 0 : 4 * Math.sin((t || 0) * TAU / 1.6);
+          ctxP.setTransform(DPR * k, 0, 0, DPR * k, DPR * (o.petX - 256 * k), DPR * (cy + bob - 256 * k));
+          ctxP.drawImage(IM.pose_shake_water_drops, 0, 0);
+        }
+      } else {
+        ctxP.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const e = { tailHz: 0, tailAmp: 0, eye: 'open', mouth: 'closed' };
+        const d = { kind: 'rig', P: rigPose(st.pet, 0, e), cx: o.petX, gy: o.groundY, flip: st.pet === 'side_happy' ? -1 : 1 };
+        boxes.pet = drawPet(ctxP, d, s, ui);
+      }
     }
-    preload().then(() => { st.ready = true; paint(); });
+    // 動畫：尾巴擺動（甩水、低頭）、發抖微震
+    let raf = 0, t0 = 0;
+    const animated = () => st.pose === 'shake' || st.pose === 'headDown' || (st.pose === 'shiver' && !reduce());
+    function tick(now) {
+      raf = 0;
+      if (!cvP.isConnected) return;
+      const t = (now - t0) / 1000 * spd();
+      const amp = (ui.tailMaxDeg || 12) * (reduce() ? 0.5 : 1);
+      st.tailDeg = (st.pose === 'shake' || st.pose === 'headDown') ? amp * Math.sin(t * TAU / (st.pose === 'shake' ? 0.5 : 1.8)) : 0;
+      st.shakeDx = st.pose === 'shiver' && !reduce() ? 2.5 * Math.sin(t * TAU / 0.16) : 0;
+      paint(t);
+      if (animated()) raf = requestAnimationFrame(tick);
+    }
+    function restart() {
+      if (raf) cancelAnimationFrame(raf); raf = 0;
+      st.tailDeg = 0; st.shakeDx = 0;
+      paint(0);
+      if (st.ready && animated()) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
+    }
+    preload().then(() => { st.ready = true; restart(); });
     const cls = (cv, c) => { cv.classList.remove('bob', 'jump'); if (c) { void cv.offsetWidth; cv.classList.add(c); } };
+    function poseFor(ln) {
+      const a = (ln && ln.action) || '';
+      for (const [re, k] of rules) if (new RegExp(re).test(a)) return k;
+      return null;
+    }
     return {
       mama: cvM, pet: cvP,
-      setMom(p) { st.mom = p; paint(); },
-      setPet(face) { st.pet = face === 'excited' ? 'side_happy' : 'front_idle'; paint(); },   // 開心＝side_happy（wf10b 暫代）；坐／趴／吃等劇情姿勢缺圖，先用 front_idle（AR 項目保留）
+      setMom(p) { st.mom = p; restart(); },
+      setPet(face) { st.pet = face === 'excited' ? 'side_happy' : 'front_idle'; if (!st.pose) restart(); },   // 開心＝side_happy；其他劇情姿勢由 setFrame 依 action 選
+      // 每一格：有 action 對到的姿勢就換；小吉自己的格子沒對到就回預設；媽媽／旁白的格子沿用上一格的小吉姿勢。
+      // L1 關前：發抖那格之前（小吉還沒出現動作）也用發抖（wf10a 第 2 格）。媽媽遞便當：該格台詞有「便當」且是送禮便當的段落。
+      setFrame(ln, i, lines) {
+        const k = poseFor(ln);
+        if (k) st.pose = k;
+        else if (ln.speaker === 'pet' || ln.speaker === 'narrator') st.pose = null;
+        if (!st.pose && SP.shiverLead !== false && lines && lines.slice(i + 1).some((l) => poseFor(l) === 'shiver') && !lines.slice(0, i).some((l) => l.speaker === 'pet')) st.pose = 'shiver';
+        const txt = (ln.text || '') + ' ' + (ln.action || '');
+        if (/便當/.test(txt) && ln.speaker === 'player') st.mom = 'bento';
+        else if (st.mom === 'bento' && !(ln.speaker === 'pet' && /便當/.test(txt))) st.mom = 'smile';
+        if (st.mom === 'bento' && !k && ln.speaker === 'pet') st.pose = 'headDown';
+        restart();
+        return { pet: st.pose, mom: MOM_FULL[st.mom] ? st.mom : null };   // 整張姿勢（便當等）不要被後面的 cheer／smile 蓋掉
+      },
       bob(which) { if (which === 'mama') cls(cvM, 'bob'); else if (which === 'jump') cls(cvP, 'jump'); else cls(cvP, 'bob'); },
       reset() { cls(cvM); cls(cvP); },
-      debug() { return { st: Object.assign({}, st), boxes: JSON.parse(JSON.stringify(boxes)) }; },
+      debug() { return { st: Object.assign({}, st), boxes: JSON.parse(JSON.stringify(boxes)), reduce: reduce() }; },
     };
   }
-  window.PetStage = { preload, create, missing: MISSING, images: IM, rigPose, drawPet, drawMom, storyChars };
+  // 追加（木耳試玩回饋）：原本用舊線稿 mamaEl／petEl 的畫面（目標說明窗、過關慶祝、感情升等、設定、累了、再試一次、房間）
+  //   改畫真圖。o：{ parent, who:'mom'|'pet', x, y, w, h（舊線稿框）, kind（媽媽 smile／cheer；小吉 happy／excited／sleepy／sleep）, cls }
+  //   角色等比縮到框內（留 2% 邊），水平置中、腳底貼框底；canvas 往外多留 PAD，避免舉起的手被裁。
+  function still(o) {
+    const ui = o.ui, DPR = Math.min(window.devicePixelRatio || 1, 2), PAD = 40;
+    const W = o.w + PAD * 2, H = o.h + PAD * 2;
+    const cv = document.createElement('canvas'); cv.className = 'abs still-char' + (o.cls ? ' ' + o.cls : '');
+    cv.dataset.name = 'still-' + o.who; cv.dataset.kind = o.kind || '';
+    Object.assign(cv.style, { left: (o.x - PAD) + 'px', top: (o.y - PAD) + 'px', width: W + 'px', height: H + 'px', pointerEvents: 'none' });
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    o.parent.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    const momPose = (k) => ((ui.momPoses || {})[k]) || { eyes: 'smile', mouth: 'smile', angles: {} };
+    const petDesc = (k) => {
+      if (k === 'sleepy') return { kind: 'img', name: 'pose_sleepy' };
+      if (k === 'sleep') return { kind: 'img', name: 'pose_rest_eyes_closed' };
+      const rig = k === 'excited' ? 'side_happy' : 'front_idle';
+      return { kind: 'rig', P: rigPose(rig, 0, { tailHz: 0, tailAmp: 0, eye: k === 'excited' ? 'happy' : 'open', mouth: 'closed' }), flip: 1 };
+    };
+    const measure = () => {
+      if (o.who === 'mom') { const fn = momFull(o.kind); if (fn) return drawMomImage(ctx, fn, 0, 0, 1, { measureOnly: true }); const mp = momPose(o.kind); return drawMom(ctx, { angles: mp.angles || {}, eyes: mp.eyes, mouth: mp.mouth, handR: mp.handR, handL: mp.handL }, 0, 0, 1, { measureOnly: true }); }
+      return drawPet(ctx, Object.assign(petDesc(o.kind), { cx: 0, gy: 0 }), 1, ui, true);
+    };
+    const paint = () => {
+      const b = measure(); if (!b || !isFinite(b.x0)) return;
+      const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      const s = Math.min(o.w / bw, o.h / bh) * 0.98;
+      const tx = PAD + o.w / 2 - (b.x0 + b.x1) / 2 * s, ty = PAD + o.h - b.y1 * s;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      // drawMom／drawPet 內部用 setTransform 直接指定矩陣（不疊乘），所以縮放與位移直接放進角色的位置與比例
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      if (o.who === 'mom') { const fn = momFull(o.kind); if (fn) drawMomImage(ctx, fn, tx, ty, s); else { const mp = momPose(o.kind); drawMom(ctx, { angles: mp.angles || {}, eyes: mp.eyes, mouth: mp.mouth, handR: mp.handR, handL: mp.handL }, tx, ty, s); } }
+      else drawPet(ctx, Object.assign(petDesc(o.kind), { cx: tx, gy: ty }), s, ui);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      cv.dataset.ready = '1';
+    };
+    preload().then(() => { if (cv.isConnected) paint(); });
+    cv.setKind = (k) => { o.kind = k; cv.dataset.kind = k || ''; if (st0.loaded && cv.isConnected) paint(); };
+    const st0 = { loaded: false };
+    preload().then(() => { st0.loaded = true; });
+    return cv;
+  }
+  window.PetStage = { preload, create, missing: MISSING, images: IM, rigPose, drawPet, drawMom, storyChars, still };
 })();
