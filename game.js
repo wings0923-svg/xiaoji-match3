@@ -6,6 +6,14 @@
 'use strict';
 const C = window.CONFIG, E = window.Engine, SK = window.SKINS[C.skin], D = window.DESIGN, TM = window.TuningMerge;
 const L0 = C.layout, COL = C.colors;
+// v0.7.15：方塊對照表唯一來源＝tuning.tiles.list（ch、tile、kind、badge、name）；缺欄位或沒有對應圖就直接報錯
+C.tiles = {};
+((D.tuning.tiles && D.tuning.tiles.list) || []).forEach((t) => {
+  if (!t.ch || !t.tile || !t.kind || !t.badge || !t.name) throw new Error('tuning.tiles.list entry incomplete: ' + JSON.stringify(t));
+  if (!SK.tiles[t.tile]) throw new Error('skin ' + C.skin + ' has no tile image for: ' + t.tile);
+  C.tiles[t.ch] = { tile: t.tile, kind: t.kind, badge: t.badge, name: t.name };
+});
+if (Object.keys(C.tiles).length !== 5) throw new Error('tuning.tiles.list must have 5 entries, got ' + Object.keys(C.tiles).length);
 let L = L0;   // 目前畫面的版面；「棋盤放左邊」時，關卡畫面換成左右鏡像版
 // 鏡像版面：所有以 x、w 表示的矩形左右對調（欄位順序、上下位置不變）
 function layoutFor(mirror) {
@@ -117,20 +125,24 @@ function resolveFor(id, items) {
 
 // ---------------- 皮膚圖檔 ----------------
 const skinPath = (f) => SK.base + f;
+// v0.7.17：商店道具若有多種尺寸的 PNG（manifest shopPng），挑最接近「顯示尺寸×2」的那張
+const shopSrc = (id, pt) => { const m = SK.shopPng && SK.shopPng[id]; if (m && pt) { const k = Object.keys(m).map(Number).sort((a, b) => Math.abs(a - 2 * pt) - Math.abs(b - 2 * pt))[0]; return skinPath(m[k]); } return skinPath(SK.shop[id]); };
 const artSrc = (id) => (SK.art && SK.art[id] ? skinPath(SK.art[id]) : SK.shop[id] ? skinPath(SK.shop[id]) : null);   // v0.9 線稿（小物、房間圖示）
 const IMG = {};
 function preload(cb) {
   const files = new Set();
   const walk = (o) => Object.values(o).forEach((v) => (typeof v === 'string' ? files.add(v) : walk(v)));
-  ['characters', 'tiles', 'items', 'furniture', 'scene', 'icons', 'shop'].forEach((k) => SK[k] && walk(SK[k]));
-  let left = files.size;
+  ['characters', 'tiles', 'items', 'overlays', 'furniture', 'scene', 'icons', 'shop'].forEach((k) => SK[k] && walk(SK[k]));
+  let left = files.size + 1;
   files.forEach((f) => { const im = new Image(); im.onload = im.onerror = () => { if (--left === 0) cb(); }; im.src = skinPath(f); IMG[f] = im; });
+  (window.PetStage ? window.PetStage.preload() : Promise.resolve()).then(() => { if (--left === 0) cb(); }, () => { if (--left === 0) cb(); });   // v0.7.17 小吉／媽媽部件圖
 }
 const petSrc = (face) => skinPath(SK.characters.pet[face] || SK.characters.pet.happy);
 const playerSrc = (pose) => skinPath(SK.characters.player[pose] || SK.characters.player.idle);
 const icon = (k) => skinPath(SK.icons[k]);
 const itemSrc = (k) => skinPath(SK.items[k]);
 const tileImg = (ch) => IMG[SK.tiles[C.tiles[ch].tile]];
+const leafImg = () => IMG[SK.overlays.mapleLeaf];   // v0.9.6 楓葉蓋子（240×240，已擺好位置，不縮放不移動；方塊縮放時一起縮）
 const tileSrc = (ch) => skinPath(SK.tiles[C.tiles[ch].tile]);
 
 // ---------------- 畫布縮放（1366×1024 等比置中） ----------------
@@ -300,6 +312,7 @@ function affectionCard(x, y, w, value) {
 
 // ---------------- 畫面切換 ----------------
 let screen = null, screenCleanup = [];
+let HOME_STAGE = null;   // v0.7.17：家／過關頁的小吉（DEV 截圖用）
 function clearStage() {
   screenCleanup.forEach((f) => f()); screenCleanup = [];
   uiGate = null; stage.innerHTML = ''; Caption.node = null; L = L0;
@@ -328,14 +341,22 @@ function showHome(opts) {
   const aff = affectionCard(24, 146, 440, S.affection); root.appendChild(aff);
   // 媽媽與小吉
   if (S.furniture.includes('rug')) root.appendChild(imgEl(skinPath(SK.furniture.rug), 330, 820, 320, 128));
-  root.appendChild(mamaEl('idle', 70, 560, 330));
-  const pet = petEl('happy', 360, 560, 320, 'breathe'); root.appendChild(pet);
-  // 摸頭熱區（160×160，小吉頭部）
-  const patHit = el('div', { cls: 'abs', style: box(388, 590, 220, 180, { cursor: 'pointer' }) });
+  // v0.7.17：家裡是完整版（跑、跳、轉圈＋媽媽互動、小步走），媽媽全身 408 pt、小吉 176 pt
+  const HP = C.petUi.layout.home;
+  const homeStage = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 740, h: 560 }, place: 'home', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+    itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
+  if (homeStage) {
+    HOME_STAGE = homeStage; screenCleanup.push(() => { homeStage.destroy(); if (HOME_STAGE === homeStage) HOME_STAGE = null; });
+    const z = petAfterLevel; petAfterLevel = null;
+    if (z) { const t = setTimeout(() => { if (z.stamina === 'high') homeStage.force('full'); else if (z.mood === 'high') homeStage.force('bringToy', { noCount: true }); }, 900); screenCleanup.push(() => clearTimeout(t)); }
+  }
+  // 摸頭熱區（小吉身上；小吉跑開時也還是回到這裡）
+  const patHit = el('div', { cls: 'abs', style: box(HP.petX - 110, 600, 220, HP.groundY - 600, { cursor: 'pointer' }) });
+  patHit.dataset.name = 'pat-hit';
   patHit.addEventListener('pointerup', () => {
     noteActivity();
-    pet.src = petSrc('excited'); setTimeout(() => (pet.src = petSrc('happy')), 1200);
-    floatHearts(root, 500, 600, 3);
+    if (homeStage) homeStage.happy(1.2, 'pat');
+    floatHearts(root, HP.petX - 20, 690, 3);
     if (S.pat.day !== todayKey()) S.pat = { day: todayKey(), count: 0 };
     if (S.pat.count < ECON.patPerDay) { if (S.pat.count === 0) { S.coins += ECON.coins.earn.dailyFirstPat; }   // 不彈提示（currency.coins.display.onDailyFirstPat=false）；金幣數只在小店頂端顯示
     S.pat.count++; const up = addAffection(ECON.pat); aff.update(S.affection); if (up) levelUpScreen(up.to, () => showHome(), { crossed: up.crossed, from: up.from }); }
@@ -611,6 +632,14 @@ function petFaceFor(line) {
   for (const [re, f] of C.story.actionFaces) if (new RegExp(re).test(a)) return f;
   return C.story.defaultPetFace;
 }
+// 劇情格角色：真圖（PetStage.storyChars）；PetStage 不在時退回線稿
+function storyChars(root) {
+  const SC = C.story.chars;
+  if (window.PetStage && PetStage.storyChars) return PetStage.storyChars({ parent: root, ui: C.petUi, groundY: SC.groundY, momX: SC.momX, petX: SC.petX });
+  const mama = mamaEl('idle', 330, 460, 400), pet = petEl('happy', 750, 560, 300); root.appendChild(mama); root.appendChild(pet);
+  return { mama, pet, setMom(p) { mama.src = playerSrc(p === 'cheer' ? 'cheer' : 'idle'); }, setPet(f) { pet.src = petSrc(f); },
+    bob(w) { (w === 'mama' ? mama : pet).classList.add(w === 'jump' ? 'jump' : 'bob'); }, reset() { mama.classList.remove('bob'); pet.classList.remove('bob', 'jump'); } };
+}
 function storyBackground(root, kind) {
   if (kind === 'park') {
     root.appendChild(el('div', { cls: 'abs', style: box(0, 0, 1366, 1024, { background: '#F3F8EE' }) }));
@@ -624,8 +653,8 @@ function storyBackground(root, kind) {
     root.appendChild(imgEl(skinPath(SK.scene.door), 1110, 250, 190, 356));
     root.appendChild(imgEl(skinPath(SK.scene.sun), 120, 40, 170, 170));
   } else {
-    bgRoom(root, { floorY: 700 });
-    if (S.furniture.includes('rug')) root.appendChild(imgEl(skinPath(SK.furniture.rug), 760, 790, 320, 128));   // wf10a／b：室內只畫地板線（y≈700），不畫窗
+    bgRoom(root, { floorY: C.story.floorY });   // UIUX v0.9.8a §15：劇情格和家共用 AR-01，地平線 y=640（原 700）
+    if (S.furniture.includes('rug')) root.appendChild(imgEl(skinPath(SK.furniture.rug), 760, 790, 320, 128));   // wf10a／b：室內只畫地板線，不畫窗
   }
 }
 // 劇情過場（UIUX v0.6 §13、wf10a/b）：對話卡在上、角色在下；點任何地方前進；跳過要先確認
@@ -639,8 +668,9 @@ function playStory(lines, opt, done) {
   root.appendChild(textEl(opt.title || '', 383, 40, 600, 32, { color: '#5A4C3C' }));
   // UIUX v0.9（wf10a／b／c／d）：對話框 183,200,1000×240（5 pt 框、r28）；說話人晶片 223,220,160×56（媽媽深綠、小吉深藍、旁白深褐）；
   // 台詞 56 pt 置中 y≈360；進度點 y=410、r=11、間距 44；story.tapToContinue 28 pt y=468；動作字不顯示（只給美術）
-  const mama = mamaEl('idle', 330, 460, 400); root.appendChild(mama);
-  const pet = petEl('happy', 750, 560, 300); root.appendChild(pet);
+  // UIUX v0.9.8／v0.9.8a：劇情格換真圖——媽媽 mom_smile 408 pt、小吉 front_idle（真實比例 0.53），外框中心 x=340／900，腳底 y=920（wf10a–d）
+  const chars = storyChars(root);
+  const mama = chars.mama, pet = chars.pet;
   const card = el('div', { cls: 'card', style: box(183, 200, 1000, 240, { borderWidth: '5px', borderRadius: '28px', boxSizing: 'border-box' }) }); root.appendChild(card);
   const tag = el('div', { cls: 'abs', style: box(35, 15, 160, 56, { background: COL.primary, color: '#fff', borderRadius: '14px', border: '3px solid #2A2118', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '32px', fontWeight: 'bold', boxSizing: 'border-box' }) });
   card.appendChild(tag);
@@ -682,14 +712,14 @@ function playStory(lines, opt, done) {
     const t = fillNames(ln.text);
     [...dots.children].forEach((d, k) => { d.style.background = k === i ? '#2A2118' : '#fff'; });
     foot.textContent = U('story.tapToContinue').replace('{n}', i + 1).replace('{n}', lines.length);
-    mama.classList.remove('bob'); pet.classList.remove('bob', 'jump');
+    chars.reset();
     const who = ln.speaker === 'narrator' ? U('labels.speakerNarrator') : C.story.names[ln.speaker];
     tag.innerHTML = ''; tag.style.background = ln.speaker === 'pet' ? '#1F3FA8' : ln.speaker === 'narrator' ? '#4A3F36' : COL.primary;
     tag.appendChild(el('span', { text: who }));
     txt.textContent = wrapLine(t, C.story.charsPerLine);
-    if (ln.speaker === 'player') { mama.src = playerSrc(/[！!]/.test(t) ? 'cheer' : 'idle'); mama.classList.add('bob'); }
-    if (ln.speaker === 'pet') { const f = petFaceFor(ln); pet.src = petSrc(f); pet.classList.add(f === 'excited' ? 'jump' : 'bob'); }
-    if (ln.speaker === 'narrator') pet.src = petSrc(petFaceFor(ln));
+    if (ln.speaker === 'player') { chars.setMom(/[！!]/.test(t) ? 'cheer' : 'smile'); chars.bob('mama'); }
+    if (ln.speaker === 'pet') { const f = petFaceFor(ln); chars.setPet(f); chars.bob(f === 'excited' ? 'jump' : 'pet'); }
+    if (ln.speaker === 'narrator') chars.setPet(petFaceFor(ln));
     txt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     giftEl.style.display = 'none';
     if (opt.giftFrame === i && opt.giftItem) showGift(opt.giftItem);
@@ -753,7 +783,7 @@ function filterMatch(f, ch) {
   if (!f) return true;
   const t = tileInfo(ch);
   if (f.kind && f.kind !== t.kind) return false;
-  if (f.tile && f.tile !== t.tile && !(f.tile === 'frisbee' && t.tile === 'frisbee')) return false;
+  if (f.tile && f.tile !== t.tile) return false;
   return true;
 }
 function makeRuntime(lvBase, snap, items, seedOverride) {
@@ -872,7 +902,7 @@ function applyClear(R, groups, wave) {
   const total = cells.length;
   for (const ch in byCh) {
     const n = byCh[ch], kind = tileInfo(ch).kind;
-    R.conv[kind] = (R.conv[kind] || 0) + n * rw;
+    if (R.conv[kind] !== undefined) R.conv[kind] += n * rw;   // v0.7.15：comfort（小浴巾）不換算獎勵，不進 conv（否則 undefined＋n＝NaN）
     if (kind === 'toy') R.toyCount += n * gw;
     if (R.vdef) (R.vdef.refill || []).forEach((rule) => {
       if (!filterMatch(rule.filter, ch)) return;
@@ -912,7 +942,7 @@ function applyDecay(R) {
   }
   syncMeterGoal(R);
 }
-const cellsOf = (v, max, n) => (v <= 0 ? 0 : Math.ceil(v / ((max || 100) / (n || C.vitals.cells)) - 1e-9));   // 一格＝上限／格數（格數預設 5；v0.7.8：便當開局 6 格，其餘永久成長格數不變）
+const pctOf = (it) => (it && it.max ? (it.v / it.max) * 100 : 0);   // v0.7.17 連續條：一律用百分比（格數公式廢棄）
 // 停關：任一條（role=stop）≤ failAt；兩條同時歸零＝體力。平安鈴：第一次要歸零時改補到 reviveOnceTo、不停關（只一次）
 function tiredCause(R) {
   const roles = (R.vdef && R.vdef.roles) || D.tuning.vitals.roles;
@@ -923,7 +953,7 @@ function tiredCause(R) {
       it.v = Math.min(it.max, R.revive); R.revive = 0; syncMeterGoal(R);
       const bell = R.items.find((id) => (D.tuning.shop.preLevel.items[id].effect || {}).reviveOnceTo);
       if (!levelTips('reviveTrigger') && usedUpItem(bell)) Caption.show(U('shop.preLevel.usedUp', { item: U('shop.items.' + bell + '.name') }), 'remind');   // U21b 第一次取代 usedUp
-      renderMeters(); flashPet('happy', 1500);
+      renderMeters(); barsSync('revive'); flashPet('happy', 1500);
       return null;
     }
     return k;
@@ -942,7 +972,7 @@ function bestHint(R) {
   const moves = E.findMoves(R.grid, R.jam);          // 果醬格不能換 → 不會被建議
   if (!moves.length) return null;
   let low = null;
-  for (const k in R.vitals) if (cellsOf(R.vitals[k].v, R.vitals[k].max, R.vitals[k].cells) <= C.vitals.remindCells && R.vitals[k].decay && R.vitals[k].decay.length && (!low || R.vitals[k].v < R.vitals[low].v)) low = k;
+  for (const k in R.vitals) if (pctOf(R.vitals[k]) <= D.tuning.bars.assist.bestHintLowPct + 1e-9 && R.vitals[k].decay && R.vitals[k].decay.length && (!low || R.vitals[k].v < R.vitals[low].v)) low = k;
   let best = null, bs = -1;
   moves.forEach((m) => {
     let s = 0;
@@ -996,8 +1026,14 @@ function enterLevel(idx, opts) {
   root.appendChild(button(U('labels.pause'), { x: L.pause.x, y: L.pause.y, w: L.pause.w, h: L.pause.h, icon: icon('pause'), font: 40, name: 'pause', onTap: () => pausePopup() }));
   V.goalCard = el('div', { cls: 'card', style: box(L.goalCard.x, L.goalCard.y, L.goalCard.w, L.goalCard.h) }); root.appendChild(V.goalCard);
   V.meters = el('div', { cls: 'abs', style: box(L.meters.x, L.meters.y, L.meters.w, L.meters.h) }); root.appendChild(V.meters);
-  V.mama = mamaEl('idle', lx(40), 668, 204); root.appendChild(V.mama);
-  V.pet = petEl('happy', lx(250), 688, 184); root.appendChild(V.pet);
+  // v0.7.17：小吉＋媽媽改用部件／姿勢圖（pet_stage.js）；V.pet 只留一個看不見的定位框（零食飛過去的終點）
+  { const LP = C.petUi.layout.level, ph = C.petUi.petHeightPt || 176;
+    V.pet = el('div', { cls: 'abs', style: box(lx(LP.petX) - 92, LP.groundY - ph, 184, ph, { pointerEvents: 'none' }) }); V.pet.dataset.name = 'pet-anchor'; root.appendChild(V.pet);
+    if (window.PetStage) {
+      V.petStage = PetStage.create({ parent: root, bubbleParent: root, rect: { x: lx(0), y: 520, w: 476, h: 380 }, place: 'level', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+        itemSrc: (k) => itemSrc(k), lx, mirror: !!S.settings.mirror, blocked: () => !R || R.locked || !!R.blockBoard || R.phase !== 'play' || !!V.popupOpen });
+      const ps = V.petStage; screenCleanup.push(() => ps.destroy());
+    } }
   V.snackSlot = el('div', { cls: 'abs', style: box(L.snackBtn.x, L.snackBtn.y, L.snackBtn.w, L.snackBtn.h) }); root.appendChild(V.snackSlot);
   root.appendChild(button(U('labels.hint'), { kind: 'info', x: L.hintBtn.x, y: L.hintBtn.y, w: L.hintBtn.w, h: L.hintBtn.h, icon: icon('bulb'), iconSize: 56, font: 40, name: 'hint', onTap: () => hintButton() }));
   V.fx = el('div', { cls: 'layer', style: { pointerEvents: 'none', zIndex: 138 } }); root.appendChild(V.fx);
@@ -1005,6 +1041,7 @@ function enterLevel(idx, opts) {
   V.popLayer = el('div', { cls: 'layer', style: { pointerEvents: 'none', zIndex: 125 } }); root.appendChild(V.popLayer);
   Caption.attach(root); Caption.node.style.zIndex = 120; Caption.node.style.left = px(L.caption.x);
   renderLeft();
+  petEval(true);   // 進關第一次評估：不套滯後，直接定姿勢
   setupBoardInput();
   const loop = () => { if (screen !== 'level' && screen !== 'celebrate') return; drawBoard(); tickHint(); V.raf = requestAnimationFrame(loop); };
   V.raf = requestAnimationFrame(loop);
@@ -1046,9 +1083,16 @@ function renderGoal() {
     }
     area.appendChild(textEl(done0 + '／' + n, 0, 44, 400, 30, { textAlign: 'left' }));
   } else if (g0.type === 'reachMeter') {
-    const cells = cellsOf(R.vitals[g0.vital].v, R.vitals[g0.vital].max, R.vitals[g0.vital].cells);
-    for (let i = 0; i < 5; i++) area.appendChild(imgEl(icon(i < cells ? 'heart' : 'heartEmpty'), i * 46, 0, 40, 40));
-    area.appendChild(textEl(U('vital.label.' + g0.vital) + ' ' + U('vital.cellsOf5', { n: cells }), 0, 44, 400, 30, { textAlign: 'left' }));
+    // v0.7.17／UIUX §14N：目標卡改成小連續條（x=48、長 344、高 56），旗子在 100 點；不顯示數字、不顯示格數
+    const it = R.vitals[g0.vital], GL = 344, GH = PUI().bar.heightPt, FB = PUI().bar.faceBorderPt, tv = D.tuning.vitals.max;
+    const v = V.barShown && V.barShown[g0.vital] != null ? V.barShown[g0.vital] : it.v;
+    const tr = el('div', { cls: 'abs', style: box(0, 14, GL, GH, { border: FB + 'px solid #2A2118', borderRadius: GH / 2 + 'px', background: '#fff', overflow: 'hidden', boxSizing: 'border-box' }) });
+    tr.dataset.name = 'goal-meter';
+    const fw = v > 0 ? Math.max(D.tuning.bars.fill.minVisibleFillPt, (GL - 2 * FB) * Math.min(v, it.max) / it.max) : 0;
+    if (fw > 0) tr.appendChild(el('div', { cls: 'abs', style: box(0, 0, fw, GH - 2 * FB, { background: COL.meter[g0.vital], border: PUI().bar.fillBorderPt + 'px solid #2A2118', borderRadius: (GH - 2 * FB) / 2 + 'px', boxSizing: 'border-box' }) }));
+    area.appendChild(tr);
+    const fx = Math.min(GL, GL * tv / it.max);
+    const fl0 = imgEl(icon('flag'), fx - 34, -24, 36, 36); fl0.dataset.name = 'goal-flag'; area.appendChild(fl0);
   } else {
     R.goals.forEach((g, i) => {
       const y = multi ? i * 92 : 0;
@@ -1068,80 +1112,170 @@ const SYM = {
   heart: '<svg width="40" height="40" viewBox="0 0 40 40"><path d="M20 35 C6 24 4 14 11 9 C15 6 19 9 20 12 C21 9 25 6 29 9 C36 14 34 24 20 35Z" fill="#2A2118"/></svg>',
   bolt: '<svg width="40" height="40" viewBox="0 0 40 40"><path d="M23 3 L9 23 H19 L16 37 L31 16 H21Z" fill="#2A2118"/></svg>',
 };
-const BAR_X0 = 3;   // 格的左緣：線框 x=40（卡 24＋16）→ 列內 3
-const barGeom = (N, B) => (N > 5 ? { w: 58, pitch: 64 } : { w: 70 + 0.24 * B, pitch: 78 + 0.24 * B });
-function layoutBar(k, w) {   // 動畫中把一條的 5 格同比例拉寬（左緣不動、格距固定 8）
-  (V.cellEls[k] || []).forEach((c, i) => { c.style.left = px(BAR_X0 + i * (w + 8)); c.style.width = px(w); });
+// ---- v0.7.17 連續條（企劃 continuous_bars §13／tuning.bars；外觀尺寸照 UIUX v0.9.7 §14N）：沒有格子、沒有數字 ----
+//  畫面上的值（V.barShown）跟內部值分開：只有一步結算完、點心、自動點心、復活、連鎖愛心到了才補間（barsSync）
+const PUI = () => C.petUi;
+const BAR_X0 = 3;    // 條左緣：stage x=40（卡 24＋列 8＋列框 5＋3）＝ tuning.bars.length.leftXPt
+const BAR_TOP = 48;  // 條在列內的上緣（臉 52 pt 在上、名稱在右）
+function barGeo(it) {   // 長度 L＝382＋1.2g；便當 b 點＝右端藍框尾段（間隙 8、總長不變）
+  const Lb = D.tuning.bars.length, tv = D.tuning.vitals.max, g = it.growthMax || 0, b = it.bonusMax || 0, gap = b > 0 ? Lb.bonusGapPt : 0;
+  const L = Lb.baseLengthPt + Lb.perGrowthPointPt * g, s = (L - gap) / (tv + g + b);
+  return { L, s, gap, b, base: tv + g, main: (tv + g) * s, tail: b * s };
 }
-// 新東西的記號（藍框，留到字幕結束才消失）：便當＝第 6 格；永久加成＝整條藍框＋舊右緣的虛線
+function barParts(it, v) {   // 值 → 主段／尾段填色寬（內縮後；值 > 0 至少 minVisibleFillPt）
+  const G = barGeo(it), B2 = PUI().bar.faceBorderPt * 2, mi = D.tuning.bars.fill.minVisibleFillPt;
+  const mIn = G.main - B2, tIn = Math.max(0, G.tail - B2);
+  const m = v <= 1e-9 ? 0 : Math.min(mIn, Math.max(mi, mIn * Math.min(v, G.base) / G.base));
+  const t = G.b > 0 && v > G.base ? Math.min(tIn, tIn * (v - G.base) / G.b) : 0;
+  return { G, m, t };
+}
+// 臉（UIUX §14N.1）：> 40% 笑臉；20–40% 平嘴；≤ 20% 閉眼皺眉＋淚滴（心情）／汗滴（體力）。程式畫（assets 沒有臉圖）
+function barFaceSvg(k, pct) {
+  const A = D.tuning.bars.assist, st = pct > A.lowLineBelowPct + 1e-9 ? 'ok' : pct > A.lastLineBelowPct + 1e-9 ? 'meh' : 'low', D0 = '#2A2118';
+  const ln = (d) => '<path d="' + d + '" stroke="' + D0 + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  let g = '<circle cx="26" cy="26" r="24" fill="' + PUI().bar.faceColor + '" stroke="' + D0 + '" stroke-width="3"/>';
+  if (st === 'low') g += ln('M14 22 q4 3 8 0') + ln('M30 22 q4 3 8 0') + ln('M14 15 l7 2') + ln('M38 15 l-7 2') + ln('M19 37 q7 -6 14 0');
+  else g += '<circle cx="19" cy="22" r="3.2" fill="' + D0 + '"/><circle cx="33" cy="22" r="3.2" fill="' + D0 + '"/>' + (st === 'ok' ? ln('M18 31 q8 8 16 0') : ln('M19 34 h14'));
+  if (st === 'low') g += k === 'mood' ? '<path d="M37 26 q-3.5 6 0 8 q3.5 -2 0 -8z" fill="#8EC5EA" stroke="' + D0 + '" stroke-width="1.5"/>'
+    : '<path d="M42 8 q-4 6 0 9 q4 -3 0 -9z" fill="#8EC5EA" stroke="' + D0 + '" stroke-width="1.5"/>';
+  return { st, svg: '<svg width="52" height="52" viewBox="0 0 52 52">' + g + '</svg>' };
+}
+// 新東西的記號：便當＝尾段藍框；永久加成＝新長出來那截藍框＋舊右緣虛線
 function applyBarMark(k) {
-  const mk = V.barMark && V.barMark[k], row = V.rowEls[k]; if (!mk || !row) return;
+  const mk = V.barMark && V.barMark[k], row = V.rowEls && V.rowEls[k]; if (!mk || !row || !R.vitals[k]) return;
   row.querySelectorAll('.bar-mark').forEach((d) => d.remove());
-  const cells = V.cellEls[k] || []; if (!cells.length) return;
-  if (mk.type === 'cell') {
-    const c = cells[mk.index]; if (!c) return;
-    const f = el('div', { cls: 'abs bar-mark', style: box(parseFloat(c.style.left) - 4, 50, parseFloat(c.style.width) + 8, 62, { border: '5px solid #1F3FA8', borderRadius: '12px', boxSizing: 'border-box', pointerEvents: 'none' }) });
-    f.dataset.name = 'bar-frame'; row.appendChild(f);
+  const G = barGeo(R.vitals[k]), H = PUI().bar.heightPt, frame = { border: '5px solid #1F3FA8', borderRadius: (H + 10) / 2 + 'px', boxSizing: 'border-box', pointerEvents: 'none' };
+  if (mk.type === 'tail') {
+    if (!G.b) return;
+    const f = el('div', { cls: 'abs bar-mark', style: box(BAR_X0 + G.main + G.gap - 5, BAR_TOP - 5, G.tail + 10, H + 10, frame) }); f.dataset.name = 'bar-frame'; row.appendChild(f);
   } else {
-    const last = cells[cells.length - 1], right = parseFloat(last.style.left) + parseFloat(last.style.width);
-    const f = el('div', { cls: 'abs bar-mark', style: box(BAR_X0 - 6, 46, right - BAR_X0 + 12 + 2, 70, { border: '5px solid #1F3FA8', borderRadius: '14px', boxSizing: 'border-box', pointerEvents: 'none' }) });
-    f.dataset.name = 'bar-frame'; row.appendChild(f);
-    const d = el('div', { cls: 'abs bar-mark', style: box(mk.oldRight - 1.5, 50, 0, 62, { borderLeft: '3px dashed #2A2118', pointerEvents: 'none' }) });
-    d.dataset.name = 'bar-oldedge'; row.appendChild(d);
+    const f = el('div', { cls: 'abs bar-mark', style: box(BAR_X0 + mk.oldRight - 5, BAR_TOP - 5, Math.max(14, G.main - mk.oldRight + 10), H + 10, frame) }); f.dataset.name = 'bar-frame'; row.appendChild(f);
+    if (!mk.edgeGone) { const d = el('div', { cls: 'abs bar-mark', style: box(BAR_X0 + mk.oldRight - 1.5, BAR_TOP - 4, 0, H + 8, { borderLeft: '3px dashed #2A2118', pointerEvents: 'none' }) }); d.dataset.name = 'bar-oldedge'; row.appendChild(d); }
   }
 }
 function clearBarMark() { V.barMark = null; Object.values(V.rowEls || {}).forEach((r) => r.querySelectorAll('.bar-mark').forEach((d) => d.remove())); }
-// 條變長（wf19a）：1.2 秒；0–0.2 維持 → 0.2–0.7 五格同時拉到 min(最終格寬＋2.4, 76.8) → 0.7–1.2 彈回最終格寬
+// 條變長（UIUX §14N）：條直接是新長度；新長出來的那截先空著＋藍框、舊右緣虛線 1.5 秒，接著 0.6 秒補滿
 async function growBars(ks, B0s) {
-  const info = ks.map((k) => {
-    const N = R.vitals[k].cells || 5, w0 = barGeom(N, B0s[k]).w, w1 = barGeom(N, R.vitals[k].growthMax).w;
-    return { k, w0, w1, peak: Math.min(w1 + 2.4, 76.8), oldRight: BAR_X0 + 5 * w0 + 4 * 8 };
+  const B = PUI().bar, FB = B.faceBorderPt;
+  const info = ks.map((k) => { const it = R.vitals[k]; return { k, old: barGeo(Object.assign({}, it, { growthMax: B0s[k] })).main, neu: barGeo(it).main }; });
+  V.barGrowInfo = info.map((i) => ({ k: i.k, oldRight: BAR_X0 + i.old, newRight: BAR_X0 + i.neu }));
+  V.barMark = {}; info.forEach((i) => { V.barMark[i.k] = { type: 'grow', oldRight: i.old }; });
+  renderMeters();
+  info.forEach((i) => {
+    const f = V.fillEls && V.fillEls[i.k]; if (!f) return;
+    const target = parseFloat(f.fill.style.width) || 0, cap = Math.min(target, i.old - 2 * FB);
+    if (target <= cap + 0.5 || reduceMotion()) return;
+    f.fill.style.width = px(cap); V.growHold = V.growHold || {}; V.growHold[i.k] = cap;
+    const t = setTimeout(() => tween(sec(B.growFillSec), (p) => { const w = cap + (target - cap) * p; if (V.growHold) V.growHold[i.k] = p >= 1 ? null : w; const ff = V.fillEls && V.fillEls[i.k]; if (ff) ff.fill.style.width = px(w); }), sec(B.growMarkSec));
+    screenCleanup.push(() => clearTimeout(t));
   });
-  V.barGrowInfo = info.map((i) => ({ k: i.k, w0: i.w0, w1: i.w1, oldRight: i.oldRight }));
-  V.barMark = {}; info.forEach((i) => { V.barMark[i.k] = { type: 'bar', oldRight: i.oldRight }; });
-  info.forEach((i) => layoutBar(i.k, i.w0));
-  const wait0 = wait(sec(0.2)); await wait0;
-  await tween(sec(0.5), (p) => info.forEach((i) => layoutBar(i.k, i.w0 + (i.peak - i.w0) * p)));
-  await tween(sec(0.5), (p) => info.forEach((i) => layoutBar(i.k, i.peak + (i.w1 - i.peak) * p)));
-  info.forEach((i) => applyBarMark(i.k));
-  const t = setTimeout(clearBarMark, remindSec() * 1000); screenCleanup.push(() => clearTimeout(t));
+  const te = setTimeout(() => { if (V.barMark) { Object.keys(V.barMark).forEach((k) => { V.barMark[k].edgeGone = true; applyBarMark(k); }); } }, sec(B.growMarkSec));   // 舊右緣虛線 1.5 秒（UIUX）；藍框留到字幕結束
+  const t = setTimeout(clearBarMark, remindSec() * 1000); screenCleanup.push(() => { clearTimeout(t); clearTimeout(te); });
 }
 function renderMeters() {
-  const m = V.meters; m.innerHTML = ''; V.cellEls = {}; V.rowEls = {};
+  const m = V.meters; m.innerHTML = ''; V.cellEls = {}; V.rowEls = {}; V.fillEls = {};
   if (!R.vdef) return;
-  const P = C.vitals.rowPitch;
+  V.barShown = V.barShown || {};
+  const P = C.vitals.rowPitch, B = PUI().bar, H = B.heightPt, FB = B.faceBorderPt, IB = B.fillBorderPt;
   m.appendChild(el('div', { cls: 'card', style: box(0, 0, 440, 262) }));
   const iconK = { mood: 'heart', stamina: 'bolt' };
   const meterGoal = R.goals.find((g) => g.type === 'reachMeter');
   C.vitals.order.forEach((k, row) => {
     const it = R.vitals[k]; if (!it) return;   // 沒出現的列留白（不挪動）
-    const y = 8 + row * P, n = (V.meterHold && V.meterHold.key === k) ? V.meterHold.before : cellsOf(it.v, it.max, it.cells), low = it.v <= it.warnAt;   // 連鎖愛心還在飛：先畫補之前的格數（wf24e）
-    const rowEl = el('div', { cls: 'abs', style: box(8, y, 424, 112, { borderRadius: '14px', background: low ? COL.lowTint : 'transparent', border: low || (meterGoal && meterGoal.vital === k) ? '5px solid #2A2118' : '5px solid transparent', boxSizing: 'border-box' }) });
-    rowEl.appendChild(imgEl(icon(iconK[k]), 14, 4, 48, 48));
-    rowEl.appendChild(el('div', { cls: 'abs', text: U('vital.label.' + k), style: box(70, 2, 300, 52, { textAlign: 'left', fontSize: '44px', fontWeight: 'bold', lineHeight: '52px' }) }));
-    // 格子（UIUX v0.9.1 wf03d／wf19a）：5 格＝格寬 70＋0.24×B（B＝永久上限加成點數）、格距 8、左緣固定、格高 54；
-    //  便當開局 6 格＝格寬 58、格距 6（pitch 64）。格數只有「一格以上」的加成（便當 +20）才會變，永久 +5 只讓條變長
-    const N = it.cells || 5, B = it.growthMax || 0, bg = barGeom(N, B);
-    V.cellEls[k] = [];
-    for (let i = 0; i < N; i++) {
-      const c = el('div', { cls: 'abs', style: box(BAR_X0 + i * bg.pitch, 54, bg.w, 54, { border: '3px solid #2A2118', borderRadius: '8px', background: i < n ? COL.meter[k] : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }) });
-      if (i < n) c.innerHTML = SYM[iconK[k]].replace(/width="40" height="40"/, 'width="32" height="32"');   // 形狀記號（不只靠顏色）
-      c.dataset.cell = i;
-      rowEl.appendChild(c); V.cellEls[k].push(c);
+    if (V.barShown[k] == null) V.barShown[k] = barTarget(k);
+    const y = 8 + row * P;
+    const rowEl = el('div', { cls: 'abs', style: box(8, y, 424, 114, { borderRadius: '14px', border: '5px solid transparent', boxSizing: 'border-box' }) });
+    const face = el('div', { cls: 'abs', style: box(8, -4, 52, 52) }); face.dataset.name = 'bar-face'; rowEl.appendChild(face);
+    const mk = el('div', { cls: 'abs', style: box(42, -12, 28, 28, { borderRadius: '50%', background: COL.meter[k], border: '3px solid #2A2118', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center' }) });
+    mk.innerHTML = SYM[iconK[k]].replace(/width="40" height="40"/, 'width="17" height="17"'); mk.dataset.name = 'bar-marker'; rowEl.appendChild(mk);   // 形狀記號（不只靠顏色）
+    rowEl.appendChild(el('div', { cls: 'abs', text: U('vital.label.' + k), style: box(78, 0, 300, 48, { textAlign: 'left', fontSize: '44px', fontWeight: 'bold', lineHeight: '48px' }) }));
+    const P2 = barParts(it, V.barShown[k]), G = P2.G;
+    const mkTrack = (x, w, color) => el('div', { cls: 'abs', style: box(x, BAR_TOP, w, H, { border: (color ? IB : FB) + 'px solid ' + (color || '#2A2118'), borderRadius: H / 2 + 'px', background: '#fff', overflow: 'hidden', boxSizing: 'border-box' }) });
+    const mkFill = (w) => { const f = el('div', { cls: 'abs', style: box(0, 0, w, H - 2 * FB, { background: COL.meter[k], border: IB + 'px solid #2A2118', borderRadius: (H - 2 * FB) / 2 + 'px', boxSizing: 'border-box', overflow: 'hidden', display: w > 0 ? 'block' : 'none' }) });
+      const gl = el('div', { style: { position: 'absolute', left: '0', top: '0', right: '0', bottom: '0', background: B.glowColor, opacity: '0', pointerEvents: 'none' } }); gl.dataset.name = 'bar-glow'; f.appendChild(gl); f.dataset.name = 'bar-fill'; return [f, gl]; };
+    const tr = mkTrack(BAR_X0, G.main); tr.dataset.name = 'bar-track';
+    const [fill, glow] = mkFill(P2.m); tr.appendChild(fill); rowEl.appendChild(tr);
+    const fe = { fill, glow, face, row: rowEl };
+    if (G.b > 0) {   // 便當尾段：藍框 #2F6FB5 3 pt、間隙 8
+      const tt = mkTrack(BAR_X0 + G.main + G.gap, G.tail, '#2F6FB5'); tt.dataset.name = 'bar-tail';
+      const [tf, tg] = mkFill(P2.t); tt.appendChild(tf); rowEl.appendChild(tt); fe.tfill = tf; fe.tglow = tg;
     }
-    V.rowEls[k] = rowEl;
+    if (V.growHold && V.growHold[k] != null) fill.style.width = px(V.growHold[k]);
+    V.fillEls[k] = fe; V.cellEls[k] = [tr];
+    V.rowEls[k] = rowEl; rowEl.dataset.vital = k;
+    rowEl.dataset.goal = meterGoal && meterGoal.vital === k ? '1' : '';
+    barDecor(k);
     if (V.barMark && V.barMark[k]) applyBarMark(k);
-    rowEl.dataset.vital = k;
     m.appendChild(rowEl);
   });
 }
-function petMood() {
-  if (R.tempFace) return R.tempFace;
-  for (const k in R.vitals) if (R.vitals[k].v <= R.vitals[k].warnAt) return 'sleepy';
-  return 'happy';
+// 臉＋整列底色（≤ 20%：#FFE3A0＋5 pt 框；≤ 40% 不變色）跟著畫面上的值
+function barDecor(k) {
+  const f = V.fillEls && V.fillEls[k], it = R.vitals[k]; if (!f || !it) return;
+  const pct = V.barShown[k] / it.max * 100, fc = barFaceSvg(k, pct), low = fc.st === 'low';
+  if (f.face.dataset.face !== fc.st) { f.face.innerHTML = fc.svg; f.face.dataset.face = fc.st; }
+  f.row.style.background = low ? COL.lowTint : 'transparent';
+  f.row.style.borderColor = low || f.row.dataset.goal ? '#2A2118' : 'transparent';
 }
-function renderPet() { const f = petMood(); if (V.petFace !== f) { V.pet.src = petSrc(f); V.petFace = f; } }
-function flashPet(face, ms) { R.tempFace = face; renderPet(); clearTimeout(V.faceT); V.faceT = setTimeout(() => { R.tempFace = null; renderPet(); }, ms); }
+function barPaint(k) {
+  const f = V.fillEls && V.fillEls[k], it = R.vitals[k]; if (!f || !it) return;
+  const P2 = barParts(it, V.barShown[k]);
+  if (!(V.growHold && V.growHold[k] != null)) { f.fill.style.width = px(P2.m); f.fill.style.display = P2.m > 0 ? 'block' : 'none'; }
+  if (f.tfill) { f.tfill.style.width = px(P2.t); f.tfill.style.display = P2.t > 0 ? 'block' : 'none'; }
+}
+function barTarget(k) { const it = R.vitals[k]; return V.meterHold && V.meterHold.key === k ? Math.min(it.v, V.meterHold.before) : it.v; }
+function barGlow(k) {   // 補光：#FFF3C4 0→0.35→0、0.6 秒、一次；減少動態不亮
+  const f = V.fillEls && V.fillEls[k]; if (!f || reduceMotion()) return;
+  const B = PUI().bar, ms = sec(D.tuning.bars.motion.refill.glow.sec);
+  [f.glow, f.tglow].forEach((g) => g && g.animate([{ opacity: 0 }, { opacity: B.glowPeak }, { opacity: 0 }], { duration: ms }));
+  (V.glowLog = V.glowLog || []).push({ k, t: performance.now() });
+}
+// 把畫面上的條補到內部值（kind：move｜snack｜revive｜casc｜instant）；補完才評估小吉狀態一次
+function barsSync(kind, only) {
+  if (!R || !R.vdef || !V || !V.fillEls) return;
+  const B = PUI().bar, rm = reduceMotion(), M = D.tuning.bars.motion;
+  V.barAnim = V.barAnim || {};
+  let maxMs = 0, jumped = false;
+  (only || Object.keys(R.vitals)).forEach((k) => {
+    if (!V.fillEls[k]) return;
+    const it = R.vitals[k], to = barTarget(k), from = V.barShown[k];
+    const a0 = V.barAnim[k];
+    if (a0 && Math.abs(a0.to - to) < 1e-6) { maxMs = Math.max(maxMs, a0.end - performance.now()); return; }
+    if (from == null || Math.abs(to - from) < 1e-6 || kind === 'instant' || BOT.on) { V.barAnim[k] = null; V.barShown[k] = to; barPaint(k); barDecor(k); jumped = true; return; }
+    const ms = sec(rm ? B.reduceSec : kind === 'snack' ? B.snackSec : kind === 'revive' ? B.reviveSec : M.tweenSec);
+    const gain = to - from, glow = gain > 0 && (gain >= M.refill.glowMinGainPoints - 1e-9 || kind === 'snack' || kind === 'revive' || kind === 'casc' || (to >= it.max - 1e-9 && from < it.max - 1e-9));
+    const an = { to, from, kind, end: performance.now() + ms }; V.barAnim[k] = an;
+    (V.barLog = V.barLog || []).push({ k, from: +from.toFixed(2), to: +to.toFixed(2), kind, ms: Math.round(ms), glow: glow && !rm, rm });
+    if (V.barLog.length > 60) V.barLog.shift();
+    if (rm) {   // 減少動態：0.2 秒淡出淡入式跳到新值（不滑動、不亮）
+      const f = V.fillEls[k]; [f.fill, f.tfill].forEach((n) => n && n.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: ms }));
+      setTimeout(() => { if (V.barAnim && V.barAnim[k] === an) { V.barShown[k] = to; barPaint(k); } }, ms / 2);
+    } else {
+      const t0 = performance.now(), ease = (p) => 1 - Math.pow(1 - p, 3);   // ease-out
+      const step = () => { if (!V.barAnim || V.barAnim[k] !== an) return; const p = Math.min(1, (performance.now() - t0) / ms); V.barShown[k] = from + gain * ease(p); barPaint(k); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+      if (glow) barGlow(k);
+    }
+    const tEnd = setTimeout(() => { if (V.barAnim && V.barAnim[k] === an) { V.barAnim[k] = null; V.barShown[k] = to; barPaint(k); barDecor(k); if (R.goals.some((g) => g.type === 'reachMeter')) renderGoal(); } }, ms + 20);
+    screenCleanup.push(() => clearTimeout(tEnd));
+    maxMs = Math.max(maxMs, ms);
+  });
+  if (jumped && R.goals.some((g) => g.type === 'reachMeter')) renderGoal();
+  clearTimeout(V.petEvalT);
+  if (maxMs <= 0) petEval(); else V.petEvalT = setTimeout(petEval, maxMs + 40);
+}
+// 小吉狀態：每步結算完、條補間結束後評估一次（tuning.petState.evaluate）
+function petInfo() {
+  const out = {};
+  ['mood', 'stamina'].forEach((k) => {
+    const it = R && R.vitals[k];
+    out[k] = it ? { pct: barTarget(k) / it.max * 100, visible: true, clamp: it.floor != null && it.floor > (it.failAt || 0) } : { pct: 100, visible: false, clamp: false };
+  });
+  return out;
+}
+function petEval(first) { if (V && V.petStage && R && screen === 'level') V.petStage.setBars(petInfo(), { first: !!first }); }
+function renderPet() {}   // v0.7.17：小吉改由 pet_stage.js 畫（姿勢跟著條、事件動作）
+function flashPet(face, ms) { if (V && V.petStage) V.petStage.happy(ms / 1000, face); }   // 開心／吃東西：小吉站起來開心一下（減少動態＝開心臉靜態圖）
 function renderSnack() {
   V.snackSlot.innerHTML = '';
   if (!R.lv.supplies || R.dev) return;
@@ -1155,17 +1289,11 @@ function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arc
 function cellXY(r, c) { return { x: V.ox + c * V.ts, y: V.oy + r * V.ts }; }
 function cellCenterStage(r, c) { return { x: V.bx + c * V.ts + V.ts / 2, y: V.by + r * V.ts + V.ts / 2 }; }
 // 落葉（wf23a）：16 點鋸齒多邊形（外半徑 0.40×格、內 0.74×外）、填 #C98F3C 不透明 0.42、虛線深褐邊 3 pt（7／5）、葉脈深褐 3 pt
-function drawLeaf(ctx, cx, cy, ts, sc) {
-  const R0 = ts * 0.40 * sc, R1 = R0 * 0.74;
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(0.3);
-  ctx.beginPath();
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr0 = i % 2 ? R1 : R0; ctx.lineTo(Math.cos(a) * rr0, Math.sin(a) * rr0); }
-  ctx.closePath(); ctx.globalAlpha *= 1; ctx.fillStyle = 'rgba(201,143,60,0.42)'; ctx.fill();
-  ctx.setLineDash([7, 5]); ctx.lineWidth = 3; ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.setLineDash([]);
-  ctx.beginPath(); ctx.moveTo(-R0 * 0.8, R0 * 0.55); ctx.lineTo(R0 * 0.8, -R0 * 0.55);
-  ctx.moveTo(-R0 * 0.1, R0 * 0.1); ctx.lineTo(R0 * 0.1, R0 * 0.55); ctx.moveTo(R0 * 0.2, -R0 * 0.2); ctx.lineTo(-R0 * 0.05, -R0 * 0.62);
-  ctx.lineWidth = 3; ctx.strokeStyle = COL.ink; ctx.stroke();
-  ctx.restore();
+function drawLeaf(ctx, cx, cy, ts, sc) {   // 圖層順序：方塊圖 → 楓葉（這裡）→ 角標（badges 之後才畫）
+  const im = leafImg(); if (!im || !im.complete || !im.naturalWidth) return;
+  const sz = ts * 0.84 * sc;   // 和方塊圖同尺寸同位置
+  ctx.save(); ctx.globalAlpha *= D.tuning.tiles.assets.overlayMapleLeaf.look.opacityMax;
+  ctx.drawImage(im, cx - sz / 2, cy - sz / 2, sz, sz); ctx.restore();
 }
 // 果醬（wf23c）：格內縮 6 的波浪邊、填 #E8553A 不透明 0.40、深褐 3 pt 邊、兩顆白高光、左上掛鎖 34×34（白底深褐 3 pt 框）
 function jamPath(ctx, x, y, w) {
@@ -1273,9 +1401,9 @@ function drawBoard() {
   badges.forEach(({ t, x, y, a }) => {
     ctx.save(); ctx.globalAlpha = a;
     {   // 角標（輔助線索，可在設定關）
-      const bx = x + ts - 24, by = y + ts - 24;
-      ctx.beginPath(); ctx.arc(bx, by, 19, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = COL.ink; ctx.stroke();
-      ctx.fillStyle = COL.ink; ctx.font = '700 22px "PingFang TC","Noto Sans CJK TC",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const TB = C.tileBadge, bx = x + ts - TB.insetPt, by = y + ts - TB.insetPt;   // v0.9.6：固定大小，不跟方塊縮
+      ctx.beginPath(); ctx.arc(bx, by, TB.r, 0, Math.PI * 2); ctx.fillStyle = TB.fill; ctx.fill(); ctx.lineWidth = TB.ringPt; ctx.strokeStyle = TB.ink; ctx.stroke();
+      ctx.fillStyle = TB.ink; ctx.font = TB.fontWeight + ' ' + TB.fontPt + 'px ' + TB.fontFamily; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(C.tiles[t.ch].badge, bx, by + 1);
     }
     ctx.restore();
@@ -1541,15 +1669,9 @@ const casc = {
     }
   },
   pet(depth, rm) {   // 一步只演一個動作：取消上一個、直接換更高段的
-    const td = this.tier(fxTier(depth)), pet = V.pet; if (!pet) return;
+    const td = this.tier(fxTier(depth));
     const pact = td.pet || {}, bark = td.bark || {};
-    if (this.petAnim) { this.petAnim.cancel(); this.petAnim = null; }
-    pet.style.transformOrigin = '50% 100%';
-    const hop = pact.hopPt != null ? pact.hopPt : 16;
-    if (pact.action === 'wagTail' && !rm) this.petAnim = pet.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: pact.durationSec * 1000 });
-    else if (pact.action === 'hop' && !rm) this.petAnim = pet.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-hop}px)`, offset: 0.4 }, { transform: 'translateY(0)' }], { duration: pact.durationSec * 1000, easing: 'ease-out' });
-    else if (pact.action === 'spin' && !rm) this.petAnim = pet.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], { duration: pact.durationSec * 1000 });
-    if (pact.happyFace || rm) flashPet('excited', 1200);   // 開心臉（減少動態時三段都只換臉）
+    if (V.petStage) V.petStage.casc(depth, pact);   // v0.7.17：依姿勢（趴＝拍尾巴、坐＝起身搖尾巴、站＝hop／spin／wag）；減少動態＝開心臉
     R.casc.petActs = (R.casc.petActs || 0) + 1;
     // 汪汪泡泡（44 pt 以上、小吉頭上；bark.durationSec 顯示秒數；新的取代舊的）
     const txt = U(this.key(bark.key)); if (!txt) return;
@@ -1566,24 +1688,21 @@ const casc = {
     V.bounce = { set: new Set(mv.map((m) => m.to[0] + ',' + m.to[1])), t0: performance.now(), amp, dur };
     setTimeout(() => { if (V && V.bounce && performance.now() - V.bounce.t0 >= dur) V.bounce = null; }, dur + 40);
   },
-  holdMeter(key, before) {   // wf24e：心情列先維持補之前的樣子，等愛心到了（0.6 秒）再補格；時間到了沒重畫就自己補畫
-    if (!V.cellEls || !V.cellEls[key]) return;
+  holdMeter(key, before) {   // wf24e：心情條先停在補之前的值，等愛心到了（0.6 秒）再補；時間到了沒補就自己補
+    if (!V.fillEls || !V.fillEls[key]) return;
     if (this.hold) clearTimeout(this.hold.t);
     const h = { key, before }; V.meterHold = h;
-    h.t = setTimeout(() => { if (V.meterHold === h) { V.meterHold = null; if (screen === 'level') renderMeters(); } }, (((this.val().reward || {}).hearts || {}).flySec || 0) * 1000 + 1500);
+    h.t = setTimeout(() => { if (V.meterHold === h) { V.meterHold = null; if (screen === 'level') barsSync('casc', [key]); } }, (((this.val().reward || {}).hearts || {}).flySec || 0) * 1000 + 1500);
     this.hold = h;
   },
   releaseMeter() {
     const h = V.meterHold; if (!h) return;
     clearTimeout(h.t); V.meterHold = null; this.hold = null;
     if (screen !== 'level') return;
-    renderMeters();
-    const cs = V.cellEls[h.key] || []; if (reduceMotion() || !cs.length) return;
-    const it = R.vitals[h.key], n = cellsOf(it.v, it.max, it.cells);
-    for (let i = h.before; i < n && i < cs.length; i++) cs[i].animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 350 });   // 補格動畫
+    barsSync('casc', [h.key]);   // 連續條往右長＋補光（≥5 點）
   },
   settled(maxDepth) {   // onMoveSettled：這一步最高到第幾段；只給一次獎勵（minDepth<=maxDepth 的最後一項）
-    const out = { depth: maxDepth, mood: 0, snack: 0, moodBeforeCells: null };
+    const out = { depth: maxDepth, mood: 0, snack: 0, moodBefore: null };
     this.frameOff(); this.petalsDone = false;
     if (maxDepth >= 2) { R.casc.count[Math.min(4, maxDepth)]++; R.casc.moves++; R.casc.hist = R.casc.hist || []; R.casc.hist.push(maxDepth); }
     R.casc.lastSettled = maxDepth;
@@ -1594,13 +1713,13 @@ const casc = {
     Object.keys(rf).forEach((k) => {
       const key = k === 'lowest' ? Object.keys(R.vitals).sort((a, c) => R.vitals[a].v / R.vitals[a].max - R.vitals[c].v / R.vitals[c].max)[0] : k;
       const v = R.vitals[key]; if (!v) return;
-      const before = v.v, cellsBefore = cellsOf(v.v, v.max, v.cells); v.v = Math.min(v.max, v.v + rf[k]);          // 不超過上限、滿了不補、不乘成長倍率
-      if (v.v > before) { out.mood += v.v - before; out.vital = key; out.moodBeforeCells = cellsBefore; R.casc.bonusMood++; R.casc.moodGain = (R.casc.moodGain || 0) + (v.v - before); }
+      const before = v.v; v.v = Math.min(v.max, v.v + rf[k]);          // 不超過上限、滿了不補、不乘成長倍率
+      if (v.v > before) { out.mood += v.v - before; out.vital = key; out.moodBefore = before; R.casc.bonusMood++; R.casc.moodGain = (R.casc.moodGain || 0) + (v.v - before); }
     });
     const bag = tier.bagItems || {}, cap = b.bagItemsPerLevelCap != null ? b.bagItemsPerLevelCap : 99;
     Object.keys(bag).forEach((k) => { const give = Math.max(0, Math.min(bag[k], cap - R.casc.bag)); if (give) { R.casc.bag += give; out.snack += give; R.casc.bonusSnack += give; } });
     if (out.mood) syncMeterGoal(R);
-    if (out.mood && CUI.fly && !BOT.on && screen === 'level' && out.moodBeforeCells != null) this.holdMeter(out.vital, out.moodBeforeCells);
+    if (out.mood && CUI.fly && !BOT.on && screen === 'level' && out.moodBefore != null) this.holdMeter(out.vital, out.moodBefore);
     if (out.mood || out.snack) { R.casc.b20Ready = true; if (CUI.fly && !BOT.on && screen === 'level') this.fly(out, reduceMotion()); }
     // B20：補格動畫播完之後才出（愛心飛 0.6 秒＋補格 0.35 秒；沒有愛心飛就只等補格）
     const RW = this.val().reward || {}, flySec = (RW.hearts || {}).flySec;
@@ -1645,7 +1764,7 @@ const casc = {
       place(it, 72, from, { x: pr.x + pr.w + 30, y: pr.y + pr.h - 36 }, SC.flySec * 1000, SC.holdSec * 1000);   // 小吉腳邊右側（wf24e 右上：零食在小吉右腳旁的地上，不壓到小吉）
     }
   },
-  moodPulse() { if (!CUI.fly || BOT.on || !V.cellEls || reduceMotion()) return; const k = 'mood'; const cs = V.cellEls[k] || []; cs.forEach((c) => c.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 350 })); },
+  moodPulse() {},   // v0.7.17：不再逐格彈；補光在 barsSync（≥5 點才亮一次）
   tryB20() {   // B20（提醒型 8 秒，一次）：獎勵生效的關、第一次連 3 段以上並補上心情／零食之後；別的字幕還在就等下一步（otherRemind 最低優先）
     if (!CUI.b20 || BOT.on || !R || screen !== 'level' || !R.casc.b20Ready || tipSeen('B20') || !cascBonusOn(R.lv) || R.blockBoard) return;
     if (Caption.node && !Caption.node.classList.contains('hidden')) return;
@@ -1658,11 +1777,12 @@ async function trySwap(a, b) {
   if (!boardEnabled()) return;
   if (jamBlocked(a, b)) return;
   R.locked = true; clearHint();
+  if (V.petStage) V.petStage.onSwap();               // 小吉在 0.3 秒內收回站姿（不擋交換）
   const groups = E.wouldMatch(R.grid, a, b);
   await animSwap(a, b, C.anim.swap);
   if (!groups.length) {
     await animSwap(a, b, C.anim.bounce);            // 彈回，不扣任何東西
-    R.locked = false;
+    R.locked = false; if (V.petStage) V.petStage.onMoveEnd();
     if (R.tut) return;
     Caption.show(C.text.noMatch, 'line');
     showHintNow(true);                               // S01：立即指出一組可消的
@@ -1714,20 +1834,22 @@ async function trySwap(a, b) {
   if (settled && settled.mood && !V.meterHold) casc.moodPulse();   // 愛心在飛時不先彈：補格動畫在愛心到了之後（releaseMeter）
   tutEvent('cleared');
   // 先判目標、再判狀態（同一步達標又歸零＝過關）
-  if (goalDone(R)) { R.locked = false; levelComplete(); return; }
+  if (goalDone(R)) { barsSync('instant'); R.locked = false; levelComplete(); return; }
   const cause = R.vdef ? tiredCause(R) : null;
-  if (cause) { R.locked = false; startTired(cause); return; }
+  if (cause) { barsSync('instant'); R.locked = false; startTired(cause); return; }   // 條在停下的那一刻才畫成全空
   if (R.lateScript && R.vitals.stamina && R.vitals.stamina.v <= R.vitals.stamina.max * 3 / 5 + 1e-9) {   // V05 觸發
     const list = R.lateScript; R.lateScript = null; R.blockBoard = true; const lvId = R.lv.id;
     setTimeout(() => runScript(list, () => { S.tutorialDone[lvId] = true; save(); if (R && R.lv.id === lvId) { R.blockBoard = false; lastActivity = performance.now(); } }), 400);
   } else if (!usedUpNotice() && !levelTips('firstMove') && !(R.toyCount > 0 && levelTips('toyClear'))) vitalReminders();
+  barsSync('move');                                    // v0.7.17：一步結算完才補間（含自動點心、平安鈴）；補完評估小吉狀態
   casc.tryB20();                                       // 提醒型 B20：最低優先（otherRemind），別的字幕在就等下一步
   if (!E.findMoves(R.grid, R.jam).length) await doShuffle();
   S.resume = { id: R.lv.id, snap: snapshot(R) }; save();   // 每一步自動存檔
   R.locked = false; lastActivity = performance.now();
+  if (V.petStage) V.petStage.onMoveEnd();
 }
 // 狀態提醒與自動給點心（v0.7）：條 ≤ warnAt 時，依 supplies.autoUse.order 用第一個還有的；同一步兩條都低先體力、一步只補一次
-// 字幕全讀 uiCopy.vital：lowLine（剩 2 格）、lastCellLine（剩 1 格）、autoUse、noSupply
+// 字幕全讀 uiCopy.vital：lowLine（剩 2 格）、lastLine（剩 1 格）、autoUse、noSupply
 // usedUp 只給一次性觸發的兩樣（shop.preLevel.usedUpAppliesTo＝小水壺、平安鈴）：小水壺＝前 N 步免扣結束那一步；平安鈴＝撐過一次（tiredCause 裡）
 function usedUpItem(id) { return (D.tuning.shop.preLevel.usedUpAppliesTo || []).includes(id); }
 function usedUpNotice() {
@@ -1740,14 +1862,15 @@ function usedUpNotice() {
 function vitalReminders() {
   for (const k of ['stamina', 'mood']) {
     const it = R.vitals[k]; if (!it) continue;
-    const n = cellsOf(it.v, it.max, it.cells);
-    if (it.v <= it.warnAt && !R.warned[k + '1']) {
+    const A = D.tuning.bars.assist, pct = pctOf(it), clamp = it.floor != null && it.floor > (it.failAt || 0);   // 夾住的條（L3–L5 保底）不出 lowLine／lastLine
+    const low1 = R.autoSnack ? it.v <= it.warnAt : (!clamp && pct <= A.lastLineBelowPct + 1e-9);
+    if (low1 && !R.warned[k + '1']) {
       R.warned[k + '1'] = true;
       const order = R.lv.supplies ? R.lv.supplies.autoUse.order[k] : [];
       if (R.autoSnack) {
         const s = order.find((x) => R.carry[x] > 0);
         if (s) {
-          useSupply(R, s); flashPet('eat', 1500); renderLeft();
+          useSupply(R, s); flashPet('eat', 1500); renderLeft(); barsSync('snack');
           Caption.show(U('vital.autoUse.' + k, { item: itemName(s) }), 'remind');
           R.warned[k + '1'] = false;   // 補回來之後，下次再低還會再照顧
           return;
@@ -1755,14 +1878,14 @@ function vitalReminders() {
         Caption.show(U('vital.noSupply'), 'remind');
         return;
       }
-      Caption.show(U('vital.lastCellLine.' + k), 'remind');
+      Caption.show(U('vital.lastLine.' + k), 'remind');
       if (V.snackBtn && R.carry.snack + R.carry.feed + R.carry.toy > 0 && !R.warned.snackFinger) {
         R.warned.snackFinger = true;
         const f = makeFinger(V.fx, L.snackBtn.x + 220, L.snackBtn.y + 60); setTimeout(() => f.remove(), 4000);
       }
       return;
     }
-    if (n <= C.vitals.remindCells && n > 1 && !R.warned[k + '2']) { R.warned[k + '2'] = true; Caption.show(U('vital.lowLine.' + k), 'remind'); return; }
+    if (!clamp && pct <= A.lowLineBelowPct + 1e-9 && pct > A.lastLineBelowPct + 1e-9 && !R.warned[k + '2']) { R.warned[k + '2'] = true; Caption.show(U('vital.lowLine.' + k), 'remind'); return; }
   }
 }
 function shuffleLeaf() {   // 洗牌後落葉的數量不變，換到新的位置
@@ -1893,8 +2016,8 @@ function tipVisual(t) {
   if (!R || !R.vitals || !t.f) return;
   if (t.f.kind === 'preLevelItem') {
     const eff = (D.tuning.shop.preLevel.items[t.f.item] || {}).effect || {};
-    if (eff.staminaMaxThisLevel && R.vitals.stamina && (R.vitals.stamina.cells || 5) > 5) {
-      V.barMark = { stamina: { type: 'cell', index: 5 } }; applyBarMark('stamina');
+    if (eff.staminaMaxThisLevel && R.vitals.stamina && (R.vitals.stamina.bonusMax || 0) > 0) {
+      V.barMark = { stamina: { type: 'tail' } }; applyBarMark('stamina');
       const tm = setTimeout(clearBarMark, remindSec() * 1000); screenCleanup.push(() => clearTimeout(tm));
     }
   } else if (t.f.kind === 'growthItem') {
@@ -1931,7 +2054,7 @@ function runScript(list, done) {
     const h = holes[0]; infoStep(G.T02, holes, next, h && { x: h.x + h.w / 2, y: h.y + h.h / 2 }); return;
   }
   if (id === 'T03a') { V.frameGlow = true; infoStep(G.T03a, [{ x: V.bx - 14, y: V.by - 14, w: V.bw + 28, h: V.bh + 28 }], next); return; }
-  if (id === 'T03b') { const holes = tileHoles((ch) => C.tiles[ch].tile === 'frisbee'); const h = holes[0]; infoStep(G.T03b, holes, next, h && { x: h.x + h.w / 2, y: h.y + h.h / 2 }); return; }
+  if (id === 'T03b') { const holes = tileHoles((ch) => C.tiles[ch].tile === 'bone_heart_plush'); const h = holes[0]; infoStep(G.T03b, holes, next, h && { x: h.x + h.w / 2, y: h.y + h.h / 2 }); return; }
   // v0.7 教學字幕讀 uiCopy.tutorial：V03 心情、V04 體力、V05 點心鈕、V05b 零食都能補、V05c 兩條都別掉到底（L6 進關時補一句，因為 L6 起會停）
   if (id === 'V03') { infoStep(U('tutorial.V03'), [meterHole('mood')], next); return; }
   if (id === 'V04') { infoStep(U('tutorial.V04'), [meterHole('stamina')], next); return; }
@@ -2132,7 +2255,7 @@ function preSelect(pop, s2, onStart) {
           hintMsg = ''; draw();
         } });
         if (on) Object.assign(c.style, { borderColor: COL.primary, borderWidth: '8px', background: '#E3F3E6' });
-        c.appendChild(el('div', { cls: 'abs', style: box(18, 18, 100, 100, { background: '#FFF1CF', border: '4px solid #2A2118', borderRadius: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center' }) }, [el('img', { src: skinPath(SK.shop[id]), style: { width: '76px', height: '76px' } })]));
+        c.appendChild(el('div', { cls: 'abs', style: box(18, 18, 100, 100, { background: '#FFF1CF', border: '4px solid #2A2118', borderRadius: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center' }) }, [el('img', { src: shopSrc(id, 76), style: { width: '76px', height: '76px' } })]));
         c.appendChild(el('div', { cls: 'abs', style: box(140, 12, 700, 56, { textAlign: 'left', fontSize: '44px', whiteSpace: 'nowrap', fontWeight: 'bold' }), text: preName(id) }));
         c.appendChild(heldBadge(have, 40, 88, { w: 80, h: 42, font: 30 }));
         c.appendChild(el('div', { cls: 'abs', text: preDesc(id), style: box(140, 76, 700, 44, { textAlign: 'left', fontSize: '32px', color: '#5A4C3C', whiteSpace: 'nowrap' }) }));
@@ -2157,7 +2280,7 @@ function preSelect(pop, s2, onStart) {
     const capEl = el('div', { cls: 'abs', text: ct, id: 'pre-brought', style: box(283, 964, 800, 44, { fontSize: '36px', textAlign: 'center', fontWeight: 'bold' }) });
     lay.appendChild(capEl);
     if (sel.length > 1) {   // 多樣：並排圖示（不逐句報名）
-      sel.forEach((id, i) => lay.appendChild(el('img', { src: skinPath(SK.shop[id]), style: box(1000 + i * 76, 872, 64, 64, { background: '#fff', border: '4px solid #2A2118', borderRadius: '12px', padding: '4px', boxSizing: 'border-box' }) })));
+      sel.forEach((id, i) => lay.appendChild(el('img', { src: shopSrc(id, 64), style: box(1000 + i * 76, 872, 64, 64, { background: '#fff', border: '4px solid #2A2118', borderRadius: '12px', padding: '4px', boxSizing: 'border-box' }) })));
     }
   };
   const begin = () => {
@@ -2165,7 +2288,7 @@ function preSelect(pop, s2, onStart) {
     sel.forEach((id) => { S.inventory[id] = Math.max(0, (S.inventory[id] || 0) - 1); });   // 進關扣一份（consumeOn=levelStart；過關也算）
     save();
     const idx = R.idx, seed = R.seed;
-    if (sel.length) { R = makeRuntime(LEVELS[idx], null, sel.slice(), seed); R.idx = idx; R.broughtIds = sel.slice(); renderLeft(); }
+    if (sel.length) { R = makeRuntime(LEVELS[idx], null, sel.slice(), seed); R.idx = idx; R.broughtIds = sel.slice(); V.barShown = {}; V.growHold = null; renderLeft(); }   // 帶便當重建 runtime：畫面值重新從開局值（含便當 +20，尾段滿）開始
     pop.remove(); V.popupOpen = false;
     onStart();
     if (sel.length) {
@@ -2173,7 +2296,7 @@ function preSelect(pop, s2, onStart) {
       else {
         Caption.show(U('shop.preLevel.broughtMany', { n: sel.length }), 'remind');
         const row = el('div', { cls: 'abs', style: { left: px(L.caption.x), top: '812px', width: '830px', display: 'flex', justifyContent: 'center', gap: '20px' } });
-        sel.forEach((id) => row.appendChild(el('img', { src: skinPath(SK.shop[id]), style: { width: '72px', height: '72px', background: '#fff', border: '4px solid #2A2118', borderRadius: '14px', padding: '6px' } })));
+        sel.forEach((id) => row.appendChild(el('img', { src: shopSrc(id, 72), style: { width: '72px', height: '72px', background: '#fff', border: '4px solid #2A2118', borderRadius: '14px', padding: '6px' } })));
         V.root.appendChild(row); setTimeout(() => row.remove(), remindSec() * 1000);
       }
     }
@@ -2221,7 +2344,7 @@ function snackPopup() {
     if (!kinds.length) p.appendChild(textEl(U('vital.snackEmpty'), 0, 200, 988, 40));
     kinds.forEach((k, i) => {
       const x = 494 - (kinds.length * 280 - 30) / 2 + i * 280;
-      const b = button('', { x, y: 120, w: 250, h: 270, onTap: () => { useSupply(R, k); close(); flashPet('eat', 2000); floatHearts(V.root, L.leftCol.x + 316, 600, 2); renderLeft(); } });
+      const b = button('', { x, y: 120, w: 250, h: 270, onTap: () => { useSupply(R, k); close(); barsSync('snack'); flashPet('eat', 2000); floatHearts(V.root, L.leftCol.x + 316, 600, 2); renderLeft(); } });
       b.style.flexDirection = 'column'; b.style.gap = '4px';
       b.appendChild(el('img', { src: itemSrc(k), style: { width: '110px', height: '110px' } }));
       b.appendChild(el('span', { text: itemName(k) + ' ×' + R.carry[k], style: { fontSize: '36px' } }));
@@ -2263,8 +2386,10 @@ function computeRewards(R) {
   const cascSnack = (R.casc && R.casc.bag) || 0; if (cascSnack) items.snack += cascSnack;   // v0.7.12 連續崩塌多拿的零食（累了停下／回家就丟掉，同一般獎勵）
   return { items, conv, rem, extras: ex2, first, coins, growth, cascSnack };
 }
+let petAfterLevel = null;   // v0.7.17：過關那一刻小吉的狀態（過關頁、回家時做一次）
 function levelComplete() {
   R.phase = 'won'; clearHint(); Caption.hide();
+  petAfterLevel = V && V.petStage ? Object.assign({}, V.petStage.debug().zones) : null;
   const rw = computeRewards(R);
   R.rewardsCalc = rw;
   // 點心：用掉的從點心櫃扣（免費補的不扣）
@@ -2334,7 +2459,7 @@ function rewardScreen(idx, rw) {
   screen = 'reward'; clearStage();
   const lv = LEVELS[idx];
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  bgRoom(root, { floorY: 700 });
+  bgRoom(root, { floorY: C.story.floorY });   // AR-01 與家共用，地平線 640（過關頁 wf05a／b）
   root.appendChild(homeButton(() => showHome()));
   root.appendChild(textEl(U('reward.title'), 560, 40, 760, 76));
   const card = el('div', { cls: 'card', style: box(640, 150, 700, 372) }); root.appendChild(card);
@@ -2351,8 +2476,15 @@ function rewardScreen(idx, rw) {
   coinRow.appendChild(el('span', { text: U('reward.coins', { n: rw.coins }) }));
   card.appendChild(coinRow);
   if (rw.growth.length) card.appendChild(textEl(rw.growth.map((g) => U('reward.' + g)).join('　'), 0, showCascLine ? 316 : 300, 692, 36, { color: '#0E5A32' }));
-  const mama = mamaEl('cheer', 60, 470, 360); root.appendChild(mama);
-  const pet = petEl('happy', 330, 560, 300, 'breathe'); root.appendChild(pet);
+  // v0.7.17：過關頁也是完整版；慶祝之後依過關時的狀態做一次（體力滿＝跑小圈＋跳×1.5、心情滿＝帶玩具給媽媽＋摸頭、其他＝跳一下）
+  const rs = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 640, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+    itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
+  if (rs) {
+    HOME_STAGE = rs; screenCleanup.push(() => { rs.destroy(); if (HOME_STAGE === rs) HOME_STAGE = null; });
+    const z = petAfterLevel || {};
+    const t = setTimeout(() => rs.oneShot([z.stamina === 'high' ? 'rewardBurst' : z.mood === 'high' ? 'bringToy' : 'smallJump']), 600); screenCleanup.push(() => clearTimeout(t));
+  }
+  const pet = { set src(v) { if (rs && /eat|excited/.test(v)) rs.happy(0.8, 'eat'); } };   // 給零食時小吉開心一下
   Caption.attach(root);
   const hasItems = rw.items.snack + rw.items.feed + rw.items.toy > 0;
   if (!hasItems) { afterGive(false); return; }
@@ -2399,12 +2531,13 @@ function rewardScreen(idx, rw) {
   function stage2(gave) {
     screen = 'reward2'; clearStage();
     const r2 = el('div', { cls: 'layer' }); stage.appendChild(r2); fadeIn(r2);
-    bgRoom(r2, { floorY: 700 });
+    bgRoom(r2, { floorY: C.story.floorY });   // AR-01 與家共用，地平線 640
     r2.appendChild(homeButton(() => showHome()));
     r2.appendChild(textEl(gave ? U('reward.happy') : U('reward.later'), 560, 60, 760, 72));
     r2.appendChild(affectionCard(800, 190, 440, S.affection));
-    r2.appendChild(mamaEl('idle', 60, 470, 360));
-    r2.appendChild(petEl('excited', 330, 560, 300, gave ? 'jump' : 'breathe'));
+    const rs2 = window.PetStage ? PetStage.create({ parent: r2, rect: { x: 0, y: 360, w: 680, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+      itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
+    if (rs2) { HOME_STAGE = rs2; screenCleanup.push(() => { rs2.destroy(); if (HOME_STAGE === rs2) HOME_STAGE = null; }); if (gave) { const t = setTimeout(() => rs2.happy(1.2, 'happy'), 300); screenCleanup.push(() => clearTimeout(t)); } }
     const last = idx >= LEVELS.length - 1;
     r2.appendChild(button(last ? U('labels.backHome') : U('reward.next'), { kind: 'primary', x: 720, y: 330, w: 600, h: 170, font: 72, name: 'next-level', onTap: () => (last ? showHome() : startLevel(idx + 1)) }));
     if (!last) r2.appendChild(button(U('labels.backHome'), { x: 800, y: 540, w: 440, h: 100, font: 36, name: 'go-home', onTap: () => showHome() }));
@@ -2533,10 +2666,7 @@ function startTired(cause) {
       if (startVals[k] == null) return;
       const g = el('div', { style: { display: 'flex', gap: '4px', alignItems: 'center' } });
       g.appendChild(el('img', { src: icon(iconK[k]), style: { width: '40px', height: '40px' } }));
-      for (let i = 0; i < 5; i++) {
-        const c = el('div', { style: { width: '30px', height: '30px', border: '3px solid #2A2118', borderRadius: '5px', background: '#fff' } }); g.appendChild(c);
-        if (i < cellsOf(startVals[k].v, startVals[k].max)) timers.push(setTimeout(() => (c.style.background = COL.meter[k]), (d++) * sec(0.3)));
-      }
+      g.appendChild(miniBar(k, startVals[k].v, startVals[k].max, 170, 30, sec(C.petUi.bar.reviveSec), (d++) * sec(0.3)));   // 從空滑到本關開局值
       meters.appendChild(g);
     });
     act.style.top = '760px';
@@ -2551,6 +2681,15 @@ function startTired(cause) {
   });
   let gone = false;
   function toRetry() { if (gone) return; gone = true; clearTimers(); retryScreen(idx, startVals, cause); }
+}
+// v0.7.17 迷你連續條（沒有格子、沒有數字）：animMs > 0 時從空滑到值
+function miniBar(k, v, max, w, h, animMs, delayMs) {
+  const tr = el('div', { style: { position: 'relative', width: px(w), height: px(h), border: '3px solid #2A2118', borderRadius: px(h / 2), background: '#fff', overflow: 'hidden', boxSizing: 'border-box', flex: '0 0 auto' } });
+  const fw = v > 0 ? Math.max(D.tuning.bars.fill.minVisibleFillPt, (w - 6) * Math.min(v, max) / max) : 0;
+  const f = el('div', { style: { position: 'absolute', left: '0', top: '0', bottom: '0', width: px(animMs ? 0 : fw), background: COL.meter[k], borderRight: fw > 0 ? '3px solid #2A2118' : 'none', borderRadius: px(h / 2), boxSizing: 'border-box' } });
+  tr.appendChild(f); tr.dataset.name = 'mini-bar'; tr.dataset.vital = k;
+  if (animMs && fw > 0) { const t = setTimeout(() => f.animate([{ width: '0px' }, { width: px(fw) }], { duration: animMs, easing: 'ease-out', fill: 'forwards' }), delayMs || 0); screenCleanup.push(() => clearTimeout(t)); }
+  return tr;
 }
 function retryScreen(idx, startVals, cause) {
   screen = 'retry'; clearStage();
@@ -2571,7 +2710,7 @@ function retryScreen(idx, startVals, cause) {
     const g = el('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', background: '#fff', border: '4px solid #2A2118', borderRadius: '18px', padding: '6px 14px', fontSize: '28px' } });
     g.appendChild(el('img', { src: icon(iconK[k]), style: { width: '36px', height: '36px' } }));
     g.appendChild(el('span', { text: U('vital.label.' + k), style: { marginRight: '6px' } }));
-    for (let i = 0; i < 5; i++) g.appendChild(el('div', { style: { width: '28px', height: '30px', border: '3px solid #2A2118', borderRadius: '5px', background: i < cellsOf(startVals[k].v, startVals[k].max) ? COL.meter[k] : '#fff' } }));
+    g.appendChild(miniBar(k, startVals[k].v, startVals[k].max, 160, 30));
     row.appendChild(g);
   });
   root.appendChild(button(U('labels.backHome'), { x: 443, y: 744, w: 480, h: 100, icon: icon('home'), font: 36, onTap: () => showHome() }));
@@ -2845,7 +2984,7 @@ function showShop(tab, page) {
     if (stopped) Object.assign(card.style, { background: '#F7F1E3', borderStyle: 'dashed' });
     card.dataset.name = 'card-' + id; cards.push(card);
     // 卡內座標＝線框座標 −(183＋5, y＋5)
-    const src = isPre ? skinPath(SK.shop[id]) : artSrc(id);
+    const src = isPre ? shopSrc(id, 90) : artSrc(id);
     const pic = el('div', { cls: 'abs', style: box(15, 14, 112, 112, { background: '#FFF1CC', border: '4px solid #2A2118', borderRadius: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }) });
     if (src) pic.appendChild(el('img', { src, style: { width: '90px', height: '90px' } }));
     card.appendChild(pic);
@@ -2894,7 +3033,7 @@ function showShop(tab, page) {
     const q = el('div', { cls: 'popup', style: box(233, 96, 900, 760) }); sub.appendChild(q);
     const close = () => sub.remove();
     const nm = isPre ? preName(id) : U('catalog.' + id);
-    const src = isPre ? skinPath(SK.shop[id]) : artSrc(id);
+    const src = isPre ? shopSrc(id, 92) : artSrc(id);
     const pic = el('div', { cls: 'abs', style: box(44, 30, 120, 120, { background: '#FFF1CC', border: '4px solid #2A2118', borderRadius: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }) });
     if (src) pic.appendChild(el('img', { src, style: { width: '92px', height: '92px' } }));
     q.appendChild(pic);
@@ -3096,7 +3235,20 @@ window.DEV = {
     if (kind && R.vdef && R.vdef.refill) R.vdef.refill = R.vdef.refill.filter((rule) => !(rule.effects && rule.effects[kind]));   // 測試用：這條不再被消除補回
     R.carry = { snack: 0, feed: 0, toy: 0 }; R.autoSnack = false; renderLeft();
   },
-  setVital(k, v) { if (R && R.vitals[k]) { R.vitals[k].v = v; renderMeters(); } },   // 測試用：直接設某條數值
+  noDecay() { if (R) { for (const k in R.vitals) { R.vitals[k].decay = []; delete R.vitals[k].floor; } R.autoSnack = false; } },   // 測試用：每步不扣條（只看消除補了多少）
+  conv() { return R && Object.assign({}, R.conv); },   // 測試用：目前的換算累積（v0.7.15 檢查 comfort 沒讓它變 NaN）
+  tiles() { return Object.entries(C.tiles).map(([ch, t]) => { const im = IMG[SK.tiles[t.tile]]; return Object.assign({ ch }, t, { file: SK.tiles[t.tile], loaded: !!(im && im.complete && im.naturalWidth > 0), w: im && im.naturalWidth, h: im && im.naturalHeight }); }); },   // 測試用：五格對照＋圖是否載入
+  setVital(k, v, kind) { if (R && R.vitals[k]) { R.vitals[k].v = v; renderMeters(); barsSync(kind || 'move', [k]); } },   // 測試用：直接設某條數值（照一步結算補間）
+  // v0.7.17 小吉／連續條（測試、截圖用）
+  pet(o) { const ps = (o === 'home' ? HOME_STAGE : (V && V.petStage)) || HOME_STAGE; return ps ? ps.debug() : null; },
+  petStage(o) { return (o === 'home' ? HOME_STAGE : (V && V.petStage)) || HOME_STAGE; },
+  petForce(kind, opt) { const ps = (V && V.petStage && screen === 'level') ? V.petStage : HOME_STAGE; return ps ? ps.force(kind, opt) : false; },
+  petBars(o) { if (!R) return; for (const k in o) if (R.vitals[k]) R.vitals[k].v = R.vitals[k].max * o[k] / 100; barsSync((o && o.kind) || 'move'); },
+  barGrow() { return (V && V.barGrowInfo) || null; },
+  barShown() { return V && V.barShown ? Object.assign({}, V.barShown) : null; },
+  barLog() { return (V && V.barLog) || []; },
+  glowLog() { return (V && V.glowLog) || []; },
+  swapProbe() { if (V && V.petStage) { V.petStage.onSwap(); setTimeout(() => V.petStage && V.petStage.onMoveEnd(), 400); } },   // 測試用：直接設某條數值
   goto(n) { startLevel(Math.max(0, Math.min(LEVELS.length - 1, n - 1)), { fresh: true }); },
   state() {
     return { screen, phase: R && R.phase, level: R && R.lv.id, moves: R && R.moves, locked: R && R.locked, blockBoard: R && R.blockBoard,
@@ -3152,7 +3304,11 @@ window.DEV = {
     } finally { BOT.on = on0; rtRestore(rt0); R.moves = saveMoves; R.vitals = saveV; R.phase = phase0; R.blockBoard = bb0; V.popupOpen = po0; R.locked = false; R.casc = casc0; }
     return found;
   },
-  barLayout(k) { const cs = (V.cellEls && V.cellEls[k]) || []; return cs.map((c) => ({ left: parseFloat(c.style.left), w: parseFloat(c.style.width) })); },
+  barLayout(k) {   // v0.7.17：連續條幾何（主段長、間隙、尾段、填色寬）
+    const f = V.fillEls && V.fillEls[k]; if (!f || !R.vitals[k]) return null;
+    const G = barGeo(R.vitals[k]), tr = f.fill.parentNode;
+    return { left: parseFloat(tr.style.left), L: G.L, main: G.main, gap: G.gap, tail: G.tail, total: G.main + G.gap + G.tail, fill: parseFloat(f.fill.style.width) || 0, tfill: f.tfill ? parseFloat(f.tfill.style.width) || 0 : 0, shown: V.barShown[k], face: f.face.dataset.face, rowBg: f.row.style.background };
+  },
   barMarks() { return Array.from(document.querySelectorAll('[data-name="bar-frame"],[data-name="bar-oldedge"]')).map((d) => d.dataset.name); },
   cell(r, c) { return cellCenterStage(r, c); },
   setAffection(n) { S.affection = n; save(); },

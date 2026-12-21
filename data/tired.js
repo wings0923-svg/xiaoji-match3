@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/tired_cutscenes_v0.7.json（修改時間 2026-12-07T23:31:42.417Z）；產生於 2026-12-08T00:30:20.054Z
+/* 自動產生，請勿手改。來源：design/tired_cutscenes_v0.7.json（修改時間 2026-12-21T11:39:04.938Z）；產生於 2026-12-21T11:39:06.362Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.tired = {
@@ -76,7 +76,7 @@ window.DESIGN.tired = {
     3,
     6
    ],
-   "visual": "月落日升，接著天亮；兩條狀態逐格亮到本關開局值（多數關＝5 格；如 L8 心情只亮到 1 格，不是一律亮滿）",
+   "visual": "月落日升，接著天亮；兩條狀態條從空滑到本關開局值（多數關＝滿；如 L8 心情只到 20%，不是一律亮滿）",
    "text": "天亮了",
    "visualBeats": [
     {
@@ -93,7 +93,7 @@ window.DESIGN.tired = {
       4.5,
       6
      ],
-     "visual": "天亮，兩條逐格亮到本關開局值"
+     "visual": "天亮，兩條條從空滑到本關開局值"
     }
    ],
    "petAction": "伸懶腰，搖尾巴",

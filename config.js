@@ -33,14 +33,15 @@ window.CONFIG = {
     gem: { R: '#E0452F', G: '#1B8A3E', O: '#F28C28', Y: '#F2C230', B: '#2F6FED' },
   },
 
-  // 方塊：顏色字元 → 種類（關卡 JSON 的 board.colors 用這些字元）
-  tiles: {
-    R: { tile: 'bone_biscuit', kind: 'snack', badge: '骨', name: '骨頭餅乾' },
-    G: { tile: 'leaf_cracker', kind: 'feed', badge: '葉', name: '飼料' },
-    Y: { tile: 'frisbee', kind: 'toy', badge: '盤', name: '飛盤' },
-    B: { tile: 'tennis_ball', kind: 'toy', badge: '球', name: '網球' },
-    O: { tile: 'cheese', kind: 'snack', badge: '起', name: '起司' },
-  },
+  // 方塊：顏色字元 → {tile, kind, badge, name}（關卡 JSON 的 board.colors 用這些字元）
+  // v0.7.15：唯一來源是 tuning.tiles.list（design/tuning_v0.7.json → data/tuning.js）。
+  // config.js 先於 data/tuning.js 載入，所以這裡留空，由 game.js 開頭依 tuning.tiles.list 填入（不再手寫）。
+  tiles: {},
+
+  // 方塊角標（UIUX v0.9.6 §14M.2、handoff §12.2）：圓 r22、字 26 pt 粗體、外環 3 pt、圓心離格子右下角 25 pt。
+  // 不跟方塊縮 0.84（縮成 18.5 pt 時「饅」「骨」筆畫縫隙對比 < 4.5）。字由 tuning.tiles.list 決定。
+  tileBadge: { r: 22, fontPt: 26, ringPt: 3, insetPt: 25, fontWeight: 700, fill: '#FFFFFF', ink: '#2A2118',
+               fontFamily: '"PingFang TC","Noto Sans CJK TC",sans-serif' },
 
   // 動畫秒數（UIUX 2.5）。speed 可用 ?fast=1 加速（僅測試用）
   anim: {
@@ -80,8 +81,46 @@ window.CONFIG = {
   vitals: {
     order: ['mood', 'stamina'],
     cells: 5,               // 顯示 5 格；一格＝上限／5（tuning.vitals.cellFormula，含成長，畫面不顯示數字）
-    remindCells: 2,         // 剩 2 格時一句溫和提醒（uiCopy.vital.lowLine）；剩 1 格 → lastCellLine
+    remindCells: 2,         // 剩 2 格時一句溫和提醒（uiCopy.vital.lowLine）；剩 1 格 → lastLine（v0.7.16 改名）
     rowPitch: 124,          // 左欄狀態列間距（v0.8）
+  },
+
+  // v0.7.17 連續條＋小吉狀態（pet_stage.js）。門檻／滯後／頻率／次數／邊界一律讀 tuning（petState、bars）；
+  // 這裡只放 ①UIUX v0.9.7 §14N 的外觀／尺寸／位置，②tuning 只寫在文字欄位、沒有數字欄位的值（工程暫定，請企劃補數字欄位）。全部可調。
+  petUi: {
+    stageW: 1366,
+    petHeightPt: 176,          // 小吉站高（UIUX §14N：176 pt，待雪月確認）；縮放＝petHeightPt ÷ petArtHeightPx（設 0 改用各 layout 的 petScale）
+    petArtHeightPx: 801,
+    momArtHeightPx: 985,       // 媽媽全身外框高（mom_parts：y 21–1006）
+    // v0.9.8 媽媽平常的樣子（零件拼；角度照 uiux/tools/mkpet.py，cheer＝上臂 ∓40°、前臂 ∓115°、比讚手）
+    momPoses: { idle: { eyes: 'open', mouth: 'smile', angles: {} }, smile: { eyes: 'smile', mouth: 'smile', angles: {} },
+      cheer: { eyes: 'smile', mouth: 'laugh', handR: 'thumb', handL: 'thumb', angles: { mom_arm_R_upper: 40, mom_arm_R_fore: 115, mom_arm_L_upper: -40, mom_arm_L_fore: -115 } } },       // side rig 站姿外框高（1024 畫布：y 90–891，tools/gen_pet_meta.py 量的）
+    tailMaxDeg: 12,            // UIUX v0.9.7：尾巴圖層轉角 ≤ ±12°（rig 上限 ±20° 再收緊；減少動態減半＝±6°）
+    wrapSec: 0.3,              // 交換方塊／更高優先事件時收尾回站姿（規格：0.35 秒內；用 0.3 留餘裕）
+    reduceCrossfadeSec: 0.2,   // 減少動態換姿勢（petState.reduceMotion 文字「0.2 秒」）
+    idleGapSec: 0.6,           // 交換結束後多久才可以開始待機動作（工程暫定）
+    momEaseSec: 0.12, momBreathDeg: 0.8, momBreathSec: 4,
+    momLookSec: 1.5,           // 體力偏低／很低、減少動態時的「抬頭看媽媽」（momInteraction.withStamina 文字「1.5 秒」）
+    sitStandWagSec: 0.6,       // 坐著時連鎖反應改「起身搖尾巴 0.6 秒再坐下」（events 文字）
+    circleDepth: 0.35,         // 小繞圈往後（往上）的比例：半徑 16 → 最多往上 11 pt
+    rewardBurstScale: 1.5,     // 過關頁跑小圈＋跳＝關內尺寸 ×1.5（places.reward 文字）
+    toyDropOffset: 72, toyDropScale: 0.6, avatarScaleK: 0.85,
+    walk: { travelPt: 24, walkSec: 1.6, pauseSec: 2.2 },        // 體力還好「小步來回」（tuning 沒給距離／秒數，工程暫定）
+    momPat: { headDeg: -6, nodDeg: 3, upperDeg: 22, foreRelDeg: -4 },   // A5 摸頭（poses/README_poses）：頭 −6°、右上臂 +22°、前臂合計 +18°（相對上臂 −4°），不超過
+    headFrac: { pose_sleepy: 0.3, pose_lie_droop: 0.3, pose_rest_eyes_closed: 0.3 },   // 趴姿的頭在外框左側（泡泡對頭頂）
+    bubble: { scale: 1.05, fadeSec: 0.3, swapSec: 3, gapPt: 8, tip: [25, 74], circleCenter: [32, 32], iconPt: 40, sideShiftPt: 34, icon: { stamina: 'snack', mood: 'toy' },
+      byPose: { pose_lie_headup: { rightPt: 405, topPt: 669 } } },   // v0.9.8 §14O.3
+    home: { momEverySec: [25, 40], smallEverySec: [15, 25], smallWalkSec: 1.6, smallWalkPt: 60 },   // places.home／momInteraction.home 文字
+    bar: { heightPt: 56, faceBorderPt: 4, fillBorderPt: 3, snackSec: 0.6, reviveSec: 0.8, reduceSec: 0.2, glowColor: '#FFF3C4', glowPeak: 0.35, faceColor: '#FFF1CC', ease: 'ease-out', growMarkSec: 1.5, growFillSec: 0.6 },
+    layout: {
+      // 關內左欄（UIUX v0.9.7 §14N.3／§14N.8 方案 B：媽媽半身 0.30、下半身在地板帶後面）；x 都是未鏡像座標
+      level: { petX: 350, burstX: 340, groundY: 872, petScale: 0.22, facing: 1, momX: 100, momGroundY: 953, momScale: 0.30,
+        rubX: 285, pickupX: 265, bringToyX: 285, exitX: -130, xMin: 0, xMax: 464, bubbleMinTop: 648,
+        floorBand: { x0: 0, x1: 476, y0: 866, y1: 888, color: '#EADBB8', line: '#C9B48A' } },
+      // 家（客廳）與過關頁：媽媽全身 408 pt（0.415）、小吉 176 pt（0.22），比例正確（§14N.8）
+      home: { petX: 520, groundY: 890, petScale: 0.22, facing: 1, momX: 210, momGroundY: 890, momScale: 0.415, momHeightPt: 408, petMomRatio: 0.53, momIdle: 'smile', idlePose: 'front_idle', rubX: 385, pickupX: 325, bringToyX: 390, exitX: -150 },
+      reward: { petX: 520, groundY: 880, petScale: 0.22, facing: 1, momX: 210, momGroundY: 880, momScale: 0.415, momHeightPt: 408, petMomRatio: 0.53, momIdle: 'cheer', idlePose: 'front_idle', rubX: 385, pickupX: 325, bringToyX: 390, exitX: -150, burstX: 520 },
+    },
   },
 
 
@@ -102,7 +141,10 @@ window.CONFIG = {
       ['跳|轉|打滾|甩|發亮', 'excited'], ['搖尾巴|靠|坐', 'happy'],
     ],
     defaultPetFace: 'happy',
-    scene: { L005: { intro: 'street', outro: 'park' } },  // 其他關預設 'home'
+    scene: { L005: { intro: 'street', outro: 'park' } },
+    floorY: 640,               // UIUX v0.9.8a §15：劇情格／過關頁與家共用 AR-01，地平線 y=640
+    // v0.9.8 wf10a–d：劇情格角色（真圖）；腳底 y=920，外框中心 x（量 wf10a：媽媽 200–479、小吉 700–1099）
+    chars: { groundY: 920, momX: 340, petX: 900 },  // 其他關預設 'home'
     skipEnabled: true,
   },
 
@@ -128,7 +170,7 @@ Object.assign(window.CONFIG.text, {
   recallBlurb: {
     L001: '小吉第一天來家裡，媽媽幫她洗香香',
     L002: '洗完澡肚子餓，吃到第一口零食',
-    L003: '小吉找到飛盤，媽媽為她鋪上地毯',
+    L003: '小吉找到骨頭布偶，媽媽為她鋪上地毯',
     L004: '玩累了，媽媽第一次裝滿飯碗',
     L005: '媽媽第一次帶小吉出門散步',
     L006: '媽媽陪小吉在客廳玩接球',

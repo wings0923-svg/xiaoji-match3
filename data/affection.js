@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/affection_unlocks_v0.6.json（修改時間 2026-12-06T07:33:46.448Z）；產生於 2026-12-08T00:30:20.054Z
+/* 自動產生，請勿手改。來源：design/affection_unlocks_v0.6.json（修改時間 2026-12-21T11:36:40.760Z）；產生於 2026-12-21T11:39:06.362Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.affection = {

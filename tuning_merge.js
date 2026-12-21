@@ -110,6 +110,7 @@
           max,
           growthMax: gr[k + 'Max'] || 0,                                                   // v0.7.8：永久上限加成點數 B（條長＝382＋1.2×B）
           cells: 5 + Math.floor(((ie[k + 'MaxThisLevel'] || 0) + 1e-9) / (tv.max / 5)),    // v0.7.8：便當 +20＝真的多一格（6 格）；永久 +5 不到一格，格數維持 5
+          bonusMax: ie[k + 'MaxThisLevel'] || 0,                                           // v0.7.17：便當當關 +20＝條右端藍框尾段（b）
           warnAt: li.warnAt != null ? li.warnAt : tv.warnAt,
           failAt: li.failAt != null ? li.failAt : tv.failAt,
           decay,

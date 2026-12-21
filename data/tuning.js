@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/tuning_v0.7.json（修改時間 2026-12-07T23:31:42.409Z）；產生於 2026-12-08T00:30:20.054Z
+/* 自動產生，請勿手改。來源：design/tuning_v0.7.json（修改時間 2026-12-21T11:39:04.934Z）；產生於 2026-12-21T11:39:06.362Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.tuning = {
@@ -6,7 +6,7 @@ window.DESIGN.tuning = {
  "id": "tuning_v0.7",
  "title": "小吉三消：難度與經濟可調參數（主設定檔）v0.7（方案 B 定案）",
  "notes": [
-  "v0.7.6 補齊原型 text.noKey 畫面字（不改逐步開放）。v0.7.14（2026-12-08）：減少動態效果時第 4 段以上外框描邊改不透明（cascadeFx.values.reduceMotion.frameGlowOutlineOpacity 0.55→1.0；依 UIUX v0.9.5a）。 | v0.7.13（2026-12-08）：連續崩塌獎勵已定（木耳經雪月轉達）：方案 A，L20 起；cascadeFx 新增數值欄位 values。 | v0.7.12（2026-12-07）：連續崩塌加強：畫面與小吉反應 L1 起（cascadeFx）；獎勵預設方案 A＝L20 起連 3 段心情 +1 格、4 段以上再多一份零食（cascadeBonus，待木耳決定）；防連鎖 0.8 不改。 | v0.7.11（2026-12-07）：回覆 UIUX v0.9.2 §15.7：wf09c 保留回想鈕；沒有院子物品時連客廳標籤也不畫；衣服超過 4 件用小店翻頁箭頭；新增 room.wardrobeEmpty；院子畫面有小吉。 | v0.7.10（2026-12-07）：回覆 UIUX v0.9.1 §15.6：果醬點擊播 B23tap、L30 後第一次進小店停在小物分頁、衣服一次一件、第一章家裡只有主鈕進小店、提示不建議果醬換法；補房間小標與院子看法；更正 copyRules「元氣便當」為 4 字。 | v0.7.9（2026-12-07）：對照工程實測（BOT_SIM_v0.7.md）找出落差主因＝比較的是「含線消的模擬」對「還沒有線消的原型」；把 L17–L30 十關每步消耗再壓一點，使「沒有線消」也不尖峰，並新增 practiceTopUps 存檔欄位。 | v0.7.8（2026-12-07）：回覆 UIUX v0.9 §15.5：L30 後主鈕 home.visitShop、字數規則（空白不算、標點要算）、格子文案須真實、教學佇列、盤面新元素（落葉／線消／果醬）納入模擬。 | v0.7.7 定稿（使用者 2026-12-06 已選）：長久好物每樣直接送（不試用、不在小店賣）；小店改賣出門用品＋小吉的小物（L30 起）；金幣前期少給；其餘維持 v0.7.5。 | v0.7.5 功能逐步開放（使用者 2026-12-06 已定）：一次只開一樣新東西，道具由劇情帶出；開放順序見 unlock。v0.7.4 第 9 份「買下」鈕移除。v0.7.3 對齊 UIUX v0.8.2。v0.7 方案 B：體力或心情任一歸零就停關。尚未給工程套用。",
+  "v0.7.6 補齊原型 text.noKey 畫面字（不改逐步開放）。v0.7.18（2026-12-21）：木耳三項定案（提示字幕 ≤40%、媽媽互動每 20–30 秒／每關最多 3 次、關內原地小跑小跳小繞圈）；低值圖示泡泡 <20% 出現；關內跑／繞圈中心 x≈340；goal.mood100「讓小吉開心到旗子那裡」；L14 泡泡「媽媽，楓葉掉滿地！」；perLevel L003 舊目標 key 改名 collectPlush；平衡數字不變。詳見 continuous_bars_v0.7.17.md §14、core-loop §12.21。",
   "以 tuning_v0.6.json 為底；uiCopy 已擴充（v0.7 由遊戲企劃維護），copyRules 加了 {n}、{item} 占位符。",
   "三層架構：關內每關滿格開始、永久成長（有 cap）、關前道具（金幣或零食買，停關只用掉這次帶的）。第一階段沒有真錢。",
   "數值依 design/sim/sim_v07.py（照原型 engine.js／game.js 實際消除與連鎖邏輯）每關 500 局模擬調整。",
@@ -61,8 +61,8 @@ window.DESIGN.tuning = {
   "timeDecay": null,
   "teachingFloor": 10,
   "lowHintBoost": 0.5,
-  "displayCells": 5,
-  "cellFormula": "格數＝ceil(目前值／(max／displayCells))，即每 20 點一格；畫面不顯示數字",
+  "displayCells": null,
+  "cellFormula": "【v0.7.16 廢棄】原「格數＝ceil(值／(max／5))」。畫面改連續條，見 tuning.bars；內部點數與所有門檻數字不變。",
   "decayDefaults": {
    "stamina": {
     "on": "move",
@@ -101,6 +101,15 @@ window.DESIGN.tuning = {
     "effects": {
      "mood": 2
     }
+   },
+   {
+    "on": "tileCleared",
+    "filter": {
+     "kind": "comfort"
+    },
+    "effects": {
+     "mood": 1
+    }
    }
   ],
   "boardSizeDecayScale": {
@@ -123,7 +132,8 @@ window.DESIGN.tuning = {
    "happyAt": 60,
    "staminaCostMultiplier": 0.8,
    "note": "【判斷：拿掉】方案 B 兩條各自都會停，再讓心情偷偷影響體力消耗，媽媽很難看出「為什麼這步扣得比較少」，也讓兩條不獨立、難調。參數保留、預設關閉，日後要做 A 方案才開。"
-  }
+  },
+  "displayNote": "v0.7.16：體力、心情一律用連續條（tuning.bars）；小吉姿勢與表情依占上限的百分比（tuning.petState）。displayCells、cellFormula 廢棄，保留欄位只為舊程式讀不到時不當掉（值為 null）。"
  },
  "supplies": {
   "minStock": {
@@ -174,7 +184,8 @@ window.DESIGN.tuning = {
    "snack": "snack",
    "feed": "feed",
    "toy": "toy"
-  }
+  },
+  "comfortNote": "comfort（小浴巾）不換算：它不是獎勵物品。conversion.mapping 只有 snack／feed／toy。"
  },
  "retry": {
   "keepRewards": "keepConversion",
@@ -209,8 +220,7 @@ window.DESIGN.tuning = {
    "label": "零食",
    "tileKind": "snack",
    "tiles": [
-    "bone_biscuit",
-    "cheese"
+    "mini_puffs"
    ],
    "affection": 1,
    "use": {
@@ -230,9 +240,9 @@ window.DESIGN.tuning = {
    "label": "飼料",
    "tileKind": "feed",
    "tiles": [
-    "feed_kibble"
+    "feed_leaf"
    ],
-   "tileArt": "專屬飼料圖案（已定）。美術到位前可用綠色葉形蔬菜脆餅占位；關卡資料只寫 kind:feed，不綁圖案 id。",
+   "tileArt": "專屬飼料圖案＝水彩綠葉（art/tiles/final/G_jiji_feed_leaf.png，已定）；關卡資料只寫 kind:feed，不綁圖案 id。",
    "affection": 1,
    "use": {
     "stamina": 35
@@ -250,8 +260,8 @@ window.DESIGN.tuning = {
    "label": "玩具",
    "tileKind": "toy",
    "tiles": [
-    "frisbee",
-    "tennis_ball"
+    "bone_heart_plush",
+    "squeaky_ball"
    ],
    "affection": 1,
    "use": {
@@ -324,7 +334,7 @@ window.DESIGN.tuning = {
    15
   ],
   "remindCaptionSec": 8,
-  "remindCaptionSecNote": "提醒型字幕的停留秒數（長輩閱讀時間）。進關 broughtOne／broughtMany、usedUp、vital.lowLine／lastCellLine／autoUse、教學 kind=remind（如 V05c）、買到第 9 份時的 inventoryFull 全部讀此值，不要另寫一份。目前 8 秒。資訊型字幕要按「知道了」才消失，不套用。閒置提示何時出現見 hints.stages.*.*Sec，那是出現時機，不是停留時間。"
+  "remindCaptionSecNote": "提醒型字幕的停留秒數（長輩閱讀時間）。進關 broughtOne／broughtMany、usedUp、vital.lowLine／lastLine／autoUse、教學 kind=remind（如 V05c）、買到第 9 份時的 inventoryFull 全部讀此值，不要另寫一份。目前 8 秒。資訊型字幕要按「知道了」才消失，不套用。閒置提示何時出現見 hints.stages.*.*Sec，那是出現時機，不是停留時間。"
  },
  "copyRules": {
   "lineCharTarget": 12,
@@ -355,7 +365,7 @@ window.DESIGN.tuning = {
   "placeholderMax": {
    "note": "scan_copy 依 key 代入該處實際會出現的最大數字，不用一律 99。位數以目前第一章＋已排的第二章為準。",
    "byKey": {
-    "vital.cellsOf5": "5",
+    "vital.deprecated.cellsOf5": "5",
     "labels.affectionLv": "5",
     "affectionLevelUp.level": "5",
     "labels.heldCount": "9",
@@ -381,7 +391,7 @@ window.DESIGN.tuning = {
   }
  },
  "uiCopy": {
-  "notes": "畫面文案單一來源（v0.7.3，對齊 UIUX v0.8.2）。工程與 UIUX 只讀本物件。goals[].text 的 {n} 由該目標自己的數字帶入。其他占位符：{item}、{pet}、{player}、{cur}。購買確認主鈕是「先不要」（最上、綠色）；「買下」與付款鈕不是主鈕。關前道具採庫存制：小店買下→背包→S2b 挑選。S2 主鈕「好，開始」直接開始＝不帶。感情升級 +20、每天第一次摸頭 +3 不即時彈提示，只在小店頂端顯示金幣數。教學不以顏色區分條（用愛心／閃電）。停下原因只有體力與心情。 v0.7.5：新增功能開放教學（tutorial.U*、B11、B26、giftCaption、practiceRemind）、L11–L30 關卡標題與目標泡泡、goal.clean／ball／cheese、goal.walk.shop／vet／temple／river、station 新站名。v0.7.7：shop.tabDecor／decorOwned／decorBought；tutorial.U30a／U30b；刪 tutorial.trialCaption；shop.tabGrowth／growthFull 廢棄。v0.7.10：新增 room.*（客廳／院子／衣櫃／穿著中）、tutorial.B23tap、tutorial.yardOpen。v0.7.11：新增 room.wardrobeEmpty；院子標籤規則改為沒有院子物品時整排不畫；衣服超過 4 件用小店同款翻頁箭頭；院子畫面有小吉。v0.7.12：新增 cascade.bark2／3／4（連續崩塌的小吉泡泡）、tutorial.B20、reward.cascadeSnack。 v0.7.6：補齊原型 text.noKey（home.*、storySkip.confirmTitle、labels.speakerNarrator、story.introTag／outroTag、reward.affection／thanks／later／allDone、vital.cellsOf5／snackTitle／refill／snackEmpty）。",
+  "notes": "畫面文案單一來源（v0.7.3，對齊 UIUX v0.8.2）。工程與 UIUX 只讀本物件。goals[].text 的 {n} 由該目標自己的數字帶入。其他占位符：{item}、{pet}、{player}、{cur}。購買確認主鈕是「先不要」（最上、綠色）；「買下」與付款鈕不是主鈕。關前道具採庫存制：小店買下→背包→S2b 挑選。S2 主鈕「好，開始」直接開始＝不帶。感情升級 +20、每天第一次摸頭 +3 不即時彈提示，只在小店頂端顯示金幣數。教學不以顏色區分條（用愛心／閃電）。停下原因只有體力與心情。 v0.7.5：新增功能開放教學（tutorial.U*、B11、B26、giftCaption、practiceRemind）、L11–L30 關卡標題與目標泡泡、goal.clean／squeaky／towel、goal.walk.shop／vet／temple／river、station 新站名。v0.7.7：shop.tabDecor／decorOwned／decorBought；tutorial.U30a／U30b；刪 tutorial.trialCaption；shop.tabGrowth／growthFull 廢棄。v0.7.10：新增 room.*（客廳／院子／衣櫃／穿著中）、tutorial.B23tap、tutorial.yardOpen。v0.7.11：新增 room.wardrobeEmpty；院子標籤規則改為沒有院子物品時整排不畫；衣服超過 4 件用小店同款翻頁箭頭；院子畫面有小吉。v0.7.12：新增 cascade.bark2／3／4（連續崩塌的小吉泡泡）、tutorial.B20、reward.cascadeSnack。 v0.7.6：補齊原型 text.noKey（home.*、storySkip.confirmTitle、labels.speakerNarrator、story.introTag／outroTag、reward.affection／thanks／later／allDone、vital.cellsOf5／snackTitle／refill／snackEmpty；v0.7.16 起 cellsOf5 廢棄）。",
   "retryButton": "再帶小吉出門",
   "startButton": "好，開始",
   "playButton": "開始玩",
@@ -448,7 +458,7 @@ window.DESIGN.tuning = {
    "notes": "家中次要入口（L3 後）進入回想清單。卡片上兩顆大鈕：出門前＝該關 storyIntro，回來後＝storyOutro；L10 若有 storyMilestone 再加章末。自願重看不必再出跳過確認窗。",
    "arrowHint": "按大箭頭，換一關",
    "summaries": {
-    "L003": "找到飛盤，鋪上地毯"
+    "L003": "找到骨頭布偶，鋪上地毯"
    }
   },
   "goalBubble": {
@@ -465,7 +475,7 @@ window.DESIGN.tuning = {
    "L11": "媽媽，一起大掃除！",
    "L12": "媽媽，那裡有小店！",
    "L13": "媽媽，太陽好暖！",
-   "L14": "媽媽，葉子掉滿地！",
+   "L14": "媽媽，楓葉掉滿地！",
    "L15": "媽媽，我們去小店！",
    "L16": "媽媽，我們拍照！",
    "L17": "媽媽，去院子玩！",
@@ -477,7 +487,7 @@ window.DESIGN.tuning = {
    "L23": "媽媽，好香喔！",
    "L24": "媽媽，好冷喔…",
    "L25": "媽媽，去河堤走走！",
-   "L26": "媽媽，我聞到起司！",
+   "L26": "媽媽，我洗乾淨了！",
    "L27": "媽媽，外面下雨了…",
    "L28": "媽媽，水裡有狗狗！",
    "L29": "媽媽，我也要幫忙！",
@@ -509,7 +519,7 @@ window.DESIGN.tuning = {
    "L23": "做果醬",
    "L24": "天氣變冷了",
    "L25": "河堤看夕陽",
-   "L26": "起司的味道",
+   "L26": "香香的小浴巾",
    "L27": "下雨天",
    "L28": "雨後的水池",
    "L29": "快過年了",
@@ -529,14 +539,14 @@ window.DESIGN.tuning = {
     "snack": "零食 {n} 個",
     "feed": "飼料 {n} 個"
    },
-   "mood100": "讓小吉開心到滿格",
-   "snack": "想吃骨頭餅乾：{n} 個",
-   "frisbee": "收拾玩具：飛盤 {n} 個",
+   "mood100": "讓小吉開心到旗子那裡",
+   "snack": "想吃小饅頭：{n} 個",
+   "plush": "收拾玩具：骨頭布偶 {n} 個",
    "feed": "裝滿飯碗：飼料 {n} 個",
    "play": "陪小吉玩接球：{n} 回合",
    "clean": "大掃除：清 {n} 組",
-   "ball": "撿網球：{n} 個",
-   "cheese": "想吃起司：{n} 個"
+   "squeaky": "撿揪揪球：{n} 個",
+   "towel": "疊小浴巾：{n} 條"
   },
   "station": {
    "home": "家門口",
@@ -652,7 +662,7 @@ window.DESIGN.tuning = {
      {
       "id": "a",
       "text": "早安，吃早餐沒？",
-      "reaction": "我想吃骨頭餅乾",
+      "reaction": "我想吃小饅頭",
       "petAction": null,
       "affection": 2
      },
@@ -899,7 +909,7 @@ window.DESIGN.tuning = {
     "stamina": "小吉快累了，吃點東西",
     "mood": "小吉有點悶，玩個玩具"
    },
-   "lastCellLine": {
+   "lastLine": {
     "stamina": "體力只剩一點點",
     "mood": "心情只剩一點點"
    },
@@ -908,11 +918,19 @@ window.DESIGN.tuning = {
     "mood": "小吉玩了{item}"
    },
    "noSupply": "點心袋空了，繼續消方塊",
-   "notes": "畫面用愛心／閃電記號，不只靠顏色。lowLine＝剩 2 格；lastCellLine＝剩 1 格。 cellsOf5＝心情達標卡的進度（接在 vital.label.mood 後面，例「心情 1／5 格」；5 是固定格數）。snackTitle／snackEmpty／refill＝關內點心窗：標題、點心袋空了、效果前綴（工程把 refill 接到 vital.label.* 前面，例「補體力」）。",
-   "cellsOf5": "{n}／5 格",
+   "notes": "畫面用愛心／閃電記號，不只靠顏色。lowLine＝條剩 40% 以下；lastLine＝條剩 20% 以下（v0.7.16 連續條；原 lastCellLine 改名 lastLine，原「剩 2 格／1 格」）。 v0.7.16：連續條；心情達標卡改畫小條、不寫進度字，cellsOf5 廢棄（見 vital.deprecated）。snackTitle／snackEmpty／refill＝關內點心窗：標題、點心袋空了、效果前綴（工程把 refill 接到 vital.label.* 前面，例「補體力」）。",
    "snackTitle": "要給小吉什麼？",
    "refill": "補",
-   "snackEmpty": "點心都給小吉了"
+   "snackEmpty": "點心都給小吉了",
+   "deprecated": {
+    "cellsOf5": "{n}／5 格",
+    "lastCellLine": "（已改名 vital.lastLine）",
+    "notes": "v0.7.16 連續條：cellsOf5 不再使用（心情達標卡畫小條、不寫進度字）；lastCellLine 已改名 lastLine。保留一版供原型對照，之後刪除。"
+   },
+   "lowHintIcon": {
+    "note": "v0.7.17：低值提示的圖示泡泡沒有文字，所以沒有新的字串 key。圖示＝items/ 的小圖（體力：點心或飼料；心情：玩具）。文字仍用 vital.lowLine／vital.lastLine。",
+    "hasText": false
+   }
   },
   "tutorial": {
    "notes": "每句觸發見 when；kind＝action 要做對、info 按「知道了」、remind 讀 timing.remindCaptionSec 後淡出。L3–L5 有保底不會停。L6–L10 不再有教學彈窗（已從關卡腳本刪除 V06–V10）。V05 採用 UIUX v0.8：體力第一次降到 3 格以下。 v0.7.5 功能逐步開放：U06–U54 是各功能開放時的教學（一次只教一件事；action＝手指提示，不暗幕、不強迫，可直接按「好，開始」略過）。道具由關前劇情遞出，不再用送禮窗。B11／B14／B17／B20／B23／B23tap／B26 是盤面新元素（B20 是 v0.7.12 連續崩塌獎勵，提醒型，第一次 3 段以上連鎖後才出現）；yardOpen 是房間第一次出現院子時的教學。giftCaption／practiceRemind 是共用句（{item} 讀 shop.items／growthItems 的 name，或 catalog.<id>）。開放順序見 tuning.unlock。v0.7.7：trialCaption 已刪（長久好物改直接送，不試用）；新增 U30a／U30b（小物件）；U24b 改「睡墊放進小吉的房間」。",
@@ -938,12 +956,12 @@ window.DESIGN.tuning = {
     "T03b": "T03a 之後（資訊型）",
     "V03": "L3 心情條首次出現（T03b 之後，資訊型）",
     "V04": "L4 體力條首次出現（資訊型）",
-    "V05": "L5，體力第一次降到 3 格以下（≤3 格；動作型，按「點心」才換下一句）",
+    "V05": "L5，體力第一次降到 60% 以下（條剩六成；原「3 格以下」；動作型，按「點心」才換下一句）",
     "V05b": "V05 按完「點心」之後（資訊型）",
     "V05c": "V05b 按「知道了」之後；提醒型，不暗幕、不要求按鈕，停留時間見 timing.remindCaptionSec",
     "U06a": "L6 第一次 S2；手指在「帶什麼出門？」旁（取代 P06 的字；P06 的「最多帶 3 樣」改放 S2b 頁首）",
     "U06c": "L6 第一次進 S2b；手指在便當卡上",
-    "U06b": "L6 帶了便當開局；體力條第 6 格亮起時",
+    "U06b": "L6 帶了便當開局；體力條最右邊多出藍框一截時",
     "U09a": "L9 第一次 S2；手指在「帶什麼出門？」旁",
     "U09b": "L9 帶了小水壺開局第 1 步後；小水壺用完照常播 usedUp",
     "U12a": "L12 過關回到小吉的家；手指在小店入口",
@@ -956,13 +974,13 @@ window.DESIGN.tuning = {
     "U18b": "L18 帶了開心球開局第 1 步後",
     "U21a": "L21 第一次 S2；手指在「帶什麼出門？」旁",
     "U21b": "第一次平安鈴觸發時（這一次取代 usedUp，之後照常播 usedUp）",
-    "U24a": "L24 開局；體力條變長的那一刻（5 格不變、每格變長；不是多一格）",
+    "U24a": "L24 開局；體力條變長的那一刻（整條變長一點、不是多一截）",
     "U24b": "L24 過關回到小吉的家；睡墊已放進「小吉的房間」（資訊型，v0.7.7 取代原「長久好物」分頁）",
     "U30a": "L30 過關回到小吉的家；手指在小店入口（小店多了「小吉的小物」分頁，紅燈籠已送）",
     "U30b": "第一次進「小吉的小物」分頁（提醒型；只看、不加數值）",
     "U27a": "L27 第一次 S2；手指在「帶什麼出門？」旁",
     "U27b": "L27 帶了吱吱玩具，第一次消玩具方塊後",
-    "U33a": "【假設】L33 開局，鈴鐺球已由劇情送出（直接送，不試用）；5 格不變、每格變長",
+    "U33a": "【假設】L33 開局，鈴鐺球已由劇情送出（直接送，不試用）；心情條整條變長",
     "U36a": "【假設】L36 第一次 S2",
     "U36b": "【假設】L36 第一次消飼料後",
     "U39a": "【假設】L39 開局，營養碗已由劇情送出",
@@ -973,11 +991,11 @@ window.DESIGN.tuning = {
     "U48b": "【假設】L48 開局",
     "U51a": "【假設】L51 第一次 S2",
     "U51b": "【假設】L51 開局第 1 步後",
-    "U54a": "【假設】L54 開局，鈴鐺項圈已由劇情送出；5 格不變、每格變長",
+    "U54a": "【假設】L54 開局，鈴鐺項圈已由劇情送出；兩條整條變長",
     "B11": "L11 開始（資訊型）",
-    "B14": "L14 開始（資訊型）",
+    "B14": "L14 開始（資訊型）；v0.7.16 由「葉子蓋著」改「落葉蓋著」，與綠葉飼料分開",
     "B17": "L17 開始（資訊型）",
-    "B20": "L20 起第一次出現 3 段以上連續崩塌、心情格補上之後（提醒型 8 秒；只教一次；L20 開局不先講）【已定 2026-12-08】",
+    "B20": "L20 起第一次出現 3 段以上連續崩塌、心情條補上之後（提醒型 8 秒；只教一次；L20 開局不先講）【已定 2026-12-08】",
     "B23": "L23 開始（資訊型）",
     "B23tap": "按到或拖到果醬格（提醒型；該格晃一下，不扣步數）",
     "B26": "L26 開始（資訊型）",
@@ -1044,7 +1062,7 @@ window.DESIGN.tuning = {
    },
    "U06a": "按這裡，帶便當出門",
    "U06c": "點便當，再按「好，開始」",
-   "U06b": "便當讓體力多一格",
+   "U06b": "便當讓體力多一截",
    "U09a": "這次帶小水壺吧",
    "U09b": "前幾步不會累喔",
    "U12a": "小店開了，點點看",
@@ -1057,13 +1075,13 @@ window.DESIGN.tuning = {
    "U18b": "心情掉得慢一點了",
    "U21a": "帶平安鈴出門吧",
    "U21b": "平安鈴幫小吉撐住了",
-   "U24a": "格子變長一點了",
+   "U24a": "體力條變長一點了",
    "U24b": "睡墊放進小吉的房間",
    "U30a": "新的小物，點點看",
    "U30b": "喜歡的就買下來",
    "U27a": "帶吱吱玩具吧",
    "U27b": "玩玩具更開心了",
-   "U33a": "心情格子變長了",
+   "U33a": "心情條變長了",
    "U36a": "帶涼涼毛巾吧",
    "U36b": "吃東西更有體力了",
    "U39a": "營養碗讓小吉不累",
@@ -1074,14 +1092,14 @@ window.DESIGN.tuning = {
    "U48b": "點心多帶一份了",
    "U51a": "帶尋寶燈吧",
    "U51b": "要的方塊變多了",
-   "U54a": "兩條格子變長了",
+   "U54a": "兩條都變長了",
    "B11": "盤子變大了，慢慢來",
-   "B14": "葉子蓋著，消掉就走",
+   "B14": "落葉蓋著，消掉就走",
    "B17": "四個一排，整排消掉",
    "B20": "連著消掉，小吉更開心",
    "B23": "旁邊消掉，果醬就擦掉",
    "B23tap": "果醬黏住了，消旁邊",
-   "B26": "起司也是零食喔",
+   "B26": "消小浴巾，心情多一點",
    "yardOpen": "院子在這裡，點一下",
    "giftCaption": "送你一份{item}",
    "practiceRemind": "可以帶{item}喔"
@@ -1129,7 +1147,7 @@ window.DESIGN.tuning = {
    "items": {
     "bento": {
      "name": "元氣便當",
-     "desc": "體力多一格"
+     "desc": "體力多一截"
     },
     "water_bottle": {
      "name": "小水壺",
@@ -1167,7 +1185,7 @@ window.DESIGN.tuning = {
    "growthItems": {
     "sleep_pad": {
      "name": "軟軟睡墊",
-     "desc": "體力格子變長"
+     "desc": "體力條變長"
     },
     "nutrition_bowl": {
      "name": "營養碗",
@@ -1175,7 +1193,7 @@ window.DESIGN.tuning = {
     },
     "bell_ball": {
      "name": "鈴鐺球",
-     "desc": "心情格子變長"
+     "desc": "心情條變長"
     },
     "cushion": {
      "name": "舒服靠墊",
@@ -1183,7 +1201,7 @@ window.DESIGN.tuning = {
     },
     "lucky_collar": {
      "name": "鈴鐺項圈",
-     "desc": "兩條格子變長"
+     "desc": "兩條都變長"
     }
    },
    "deprecated": {
@@ -1204,11 +1222,11 @@ window.DESIGN.tuning = {
    "snack": "零食",
    "feed": "飼料",
    "toy": "玩具",
-   "bone_biscuit": "骨頭餅乾",
-   "cheese": "起司",
-   "feed_kibble": "飼料",
-   "frisbee": "飛盤",
-   "tennis_ball": "網球"
+   "mini_puffs": "小饅頭",
+   "feed_leaf": "飼料",
+   "bone_heart_plush": "骨頭布偶",
+   "squeaky_ball": "揪揪球",
+   "towel": "小浴巾"
   },
   "pause": {
    "title": "休息一下",
@@ -1802,7 +1820,7 @@ window.DESIGN.tuning = {
     "mood": 10
    },
    "goals": {
-    "collectFrisbee": 22
+    "collectPlush": 22
    }
   },
   "L004": {
@@ -1910,7 +1928,7 @@ window.DESIGN.tuning = {
    "sameSeed": false,
    "useSupplies": true,
    "useAssist": true,
-   "note": "喘息關：心情從 20（1 格）補到 100；心情本關不下降，體力每步最低。",
+   "note": "喘息關：心情從 20（條的 1／5）補到 100；心情本關不下降，體力每步最低。",
    "spawnBias": "toy",
    "vitalsPresent": [
     "stamina",
@@ -2037,7 +2055,7 @@ window.DESIGN.tuning = {
    "note": "調高＝開場更滿，較不容易停下。"
   },
   "vitals.warnAt": {
-   "description": "進入「偏低」提醒與自動給點心判定的門檻（對應畫面剩 1 格）。",
+   "description": "進入「偏低」提醒與自動給點心判定的門檻（點數；對應畫面條剩 20%，上限變大時仍是 20 點）。",
    "range": [
     10,
     40
@@ -2782,7 +2800,7 @@ window.DESIGN.tuning = {
    "step": 1
   },
   "cascadeBonus.tiers[*].refill.mood": {
-   "description": "連 3／4 段以上補心情（20＝1 格）。",
+   "description": "連 3／4 段以上補心情（20＝條的 1／5）。",
    "range": [
     0,
     40
@@ -2800,10 +2818,163 @@ window.DESIGN.tuning = {
    "harderWhenRaised": "none",
    "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
    "step": 1
+  },
+  "bars.assist.lowLineBelowPct": {
+   "description": "條剩這個百分比以下，出現 vital.lowLine「小吉快累了，吃點東西」（每條每關一次）。原「剩 2 格」＝40。調低＝提醒變少（不影響難度）。",
+   "range": [
+    20,
+    60
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 5
+  },
+  "bars.assist.lastLineBelowPct": {
+   "description": "條剩這個百分比以下，出現 vital.lastLine（每條每關一次）。原「剩 1 格」＝20。",
+   "range": [
+    10,
+    30
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 5
+  },
+  "bars.triggers.V05.atOrBelowPct": {
+   "description": "L5 體力降到這個百分比以下時出現 V05（原「3 格以下」＝60）。",
+   "range": [
+    40,
+    80
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 5
+  },
+  "bars.fill.minVisibleFillPt": {
+   "description": "值 > 0 時條至少畫這麼長（pt）；只有真的歸零才全空。",
+   "range": [
+    4,
+    16
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 2
+  },
+  "bars.motion.tweenSec": {
+   "description": "一步結算後，條補間到新值的秒數。",
+   "range": [
+    0.2,
+    1
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 0.1
+  },
+  "petState.zones.mood": {
+   "description": "小吉表情的心情門檻（占上限 %）：高／中／低＝90／60／30。",
+   "range": [
+    [
+     80,
+     50,
+     20
+    ],
+    [
+     95,
+     70,
+     40
+    ]
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）"
+  },
+  "petState.zones.stamina": {
+   "description": "小吉姿勢的體力門檻（占上限 %）：高／中／低＝70／40／20。",
+   "range": [
+    [
+     60,
+     30,
+     10
+    ],
+    [
+     80,
+     50,
+     30
+    ]
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）"
+  },
+  "petState.hysteresis.points": {
+   "description": "換區的滯後（百分點）：往下要低於門檻、往上要高於門檻這麼多才換，避免來回跳。",
+   "range": [
+    0,
+    6
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 1
+  },
+  "petState.hysteresis.minDwellSec": {
+   "description": "同一條最短換區間隔（秒）。",
+   "range": [
+    0.5,
+    3
+   ],
+   "harderWhenRaised": "none",
+   "harderWhenRaisedText": "與關卡難度無關（經濟或體驗）",
+   "step": 0.1
   }
  },
- "version": "0.7.14",
+ "version": "0.7.18",
  "changelog": [
+  {
+   "version": "0.7.18",
+   "date": "2026-12-21",
+   "summary": [
+    "木耳三項定案（2026-12-21，經雪月轉達，全部採用預設）：提示字幕「小吉快累了，吃點東西」體力 ≤40% 出現；心情滿滿找媽媽玩每 20–30 秒一次、每關最多 3 次；關卡中體力滿滿原地小跑、小跳、小繞圈。記在 petState.decisions。",
+    "UIUX #3：低值圖示泡泡出現條件由 ≤20% 改為 <20%（消失仍 >23%），與體力「很低」（<20%）邊界對齊；字幕 lastLine 仍 ≤20%。",
+    "UIUX #4：關內跑／繞圈段中心由 x≈350 左移到 x≈340（0.35 秒），幅度不縮，離左欄右緣 x 464 多約 10 pt 餘裕（petState.motionByPlace.level.center）。",
+    "UIUX #6：uiCopy.goal.mood100 舊字（含「滿格」）→「讓小吉開心到旗子那裡」（10 字）。",
+    "UIUX v0.9.6：uiCopy.goalBubble.L14 舊字（含「葉子」）→「媽媽，楓葉掉滿地！」（9 字）。",
+    "iOS：perLevel.L003.goals 舊 key（v0.6 帶入的飛盤目標名）改名 collectPlush（數值 22 不變；命名比照 collectSnack／collectFeed 與 goal.plush）。",
+    "UIUX #8：同意線框示意用 15% 代表舊 1 格（只影響線框）。平衡：沒有改任何數字。"
+   ]
+  },
+  {
+   "version": "0.7.17",
+   "date": "2026-12-16",
+   "summary": [
+    "補齊 12-08 原始指示：體力滿滿由「站直」改為跑、跳、繞圈（關內空間不足，用原地小跑 ≤28 pt、小跳 16 pt、小繞圈半徑 16 pt，每 8–12 秒一小段、≤2 秒；家、院子、過關畫面用完整版）。",
+    "心情滿滿加和媽媽互動：蹭媽媽的腳、要抱抱、叼玩具過來；關卡左欄本來就有媽媽，所以對畫面裡的媽媽做。每 20–30 秒一次、每關最多 3 次；不擋操作、不要求點擊。「滿」不另立狀態。",
+    "依 UIUX 原始提案：心情 30–59 安靜坐著、心情 <30 趴下耳朵垂；很低時小吉頭上加圖示泡泡（不閃、不紅、沒有聲音），文字沿用既有 lowLine／lastLine；不採用「小吉累了」（那是停下過場的第一句）。",
+    "補：各場所行為（關卡內、小吉的家、過關畫面、停下過場、散步小路）、條回補時 0.6 秒暖白柔光（只在補 ≥5 點時）、永久 +5 的可辨識度（長度仍只多 6 pt，靠演出）。新增 petState.motionByPlace／momInteraction／lowHint／places／fullState／artTodo、bars.motion.glow、bars.growthVisibility。",
+    "平衡：沒有改任何數字。"
+   ]
+  },
+  {
+   "version": "0.7.16",
+   "date": "2026-12-16",
+   "summary": [
+    "體力、心情由 5 格改成連續的條（木耳 2026-12-08 指示、UIUX 提案；新增 tuning.bars）：畫面不寫數字，一律用「值÷上限」的比例；條長公式沿用 382＋1.2×成長；便當＝條最右邊多出藍框一截（舊「第 6 格」）；永久成長＝整條變長；內部點數、每步消耗、回補（含小浴巾 comfort +1）、連鎖獎勵 +20、停關條件都沒改。vitals.displayCells／cellFormula 廢棄。",
+    "小吉狀態動畫（新增 tuning.petState）：體力決定姿勢（站直／站著放鬆／坐／趴，門檻 70／40／20），心情決定表情（蹦跳／平靜／低落／很低，門檻 90／60／30）；占上限百分比、滯後 3 點、同條 1.2 秒最多換一區；合成 4×4＝16 種，每種都有定義；保底關與本關不下降的條夾在「偏低」，不顯示「很低」。不需新美術，只在 pet_rig_config 加耳角、尾巴頻率等參數。",
+    "輔助門檻改寫成百分比（數字不變）：lowLine＝≤40%（原剩 2 格）、lastLine＝≤20%（原剩 1 格）、V05＝體力降到 ≤60%（原 ≤3 格）、autoUse／warnAt＝20 點（仍是點數）。uiCopy：vital.lastCellLine 改名 vital.lastLine（字不變）；vital.cellsOf5 廢棄（移到 vital.deprecated；心情達標卡改畫小條不寫進度字）。",
+    "文案：U06b「便當讓體力多一截」、shop.items.bento.desc「體力多一截」；U24a「體力條變長一點了」、U33a「心情條變長了」、U54a「兩條都變長了」；growthItems.desc 對應改為「條變長」；連鎖獎勵、L8、過場畫面描述的「格」改成「條」。UI 字數全 ≤12。",
+    "平衡：沒有改任何數字。重跑模擬（N=300、一般與新手、不買與愛買）與 v0.7.15 逐筆相同；停關關卡與金幣不變。",
+    "Y bone_heart_plush（骨頭布偶）的角標由「心」改「骨」（UIUX：「心」與心情條的愛心記號混淆）；tuning.tiles、core-loop §12.18、balance §12、uiux_handoff §15 同步；id、種類（toy）、補心情 +2 都不變。",
+    "美術到位（雪月，art/tiles/final/；企劃沒動美術檔）：楓葉落葉蓋子 overlay_maple_leaf.png（外框約佔格子 40%、葉面約 20%，維持現在大小）、物品圖示 items/（小饅頭、骨頭布偶、綠葉；各有 @2x）、目標卡縮圖 goal_thumbs/（揪揪球、骨頭布偶、小浴巾；不畫角標；顯示 52–60 pt 用 *_120.png）；果醬蓋小浴巾檢查通過（ΔE 約 23）。寫進 tuning.tiles.assets，nuisance 的 look 改為橘褐楓葉。",
+    "B14 改「落葉蓋著，消掉就走」（10 字，原「葉子蓋著，消掉就走」），與綠葉飼料分開。"
+   ]
+  },
+  {
+   "version": "0.7.15",
+   "date": "2026-12-16",
+   "summary": [
+    "五種方塊換成小吉的專屬方塊（木耳 2026-12-16 決定；美術在 art/tiles/final/）：B 揪揪球（玩具，角標「啾」）、Y 骨頭布偶（玩具，「骨」；v0.7.15 原寫「心」，v0.7.16 改）、R 小饅頭（零食，「饅」）、O 小浴巾（新種類 comfort，「巾」）、G 飼料（水彩綠葉，「葉」）。新舊對照與理由在 core-loop §12.18。",
+    "tile id 全部換新（mini_puffs、feed_leaf、bone_heart_plush、squeaky_ball、towel）；goal 文案 key 改 goal.plush／goal.squeaky／goal.towel；新增 tuning.tiles（五色對照表，iOS 的 C.tiles／manifest 以它為準）；collectible 與 items.*.tiles 同步。",
+    "小浴巾＝comfort：每消 1 個心情 +1、不補體力、不換算成獎勵物品、不算進零食／飼料／玩具目標與玩接球回合。新增 vitals.refillOnClear 一條（kind comfort）。第 5 色只在 L26 起出現。",
+    "平衡：第 5 色不再補體力、零食來源從 2 色變 1 色，L26 起體力收入少約 25%。對策：L26／L27／L29／L30 每步體力消耗各 −1.2（L28 不動）；L27、L30 零食與飼料目標 30→28。模擬 N=300：L26–30 停關回到 v0.7.14 水準；L15 金幣 246、L30 noBuy 金幣 1159 不變（見 balance §12）。",
+    "L26 改寫：「洗香香以後用小浴巾包起來」（標題、泡泡、劇情、目標、B26 提示都換；goal.towel「疊小浴巾：{n} 條」；B26「消小浴巾，心情多一點」）。L3、L6、L14、L17、L19、goal.*、collectible.*、D04 回答、L003 回顧句同步換名。"
+   ]
+  },
   {
    "version": "0.7.14",
    "date": "2026-12-08",
@@ -2957,6 +3128,121 @@ window.DESIGN.tuning = {
    ]
   }
  ],
+ "tiles": {
+  "notes": "五種方塊的對照表（v0.7.15）。ch＝關卡盤面用的顏色字母；tile＝方塊 id；kind＝種類（snack／feed／toy／comfort）；badge＝方塊角落的單字角標；art＝美術檔。kind 決定補什麼、算不算進收集目標；tile 只用在「收集某一種方塊」的關（L3、L14、L17、L19、L26）。comfort（小浴巾）只補心情 +1、不補體力、不換算成獎勵物品、不算進 snack／feed／toy 目標與 playRounds。第 5 色 ch=O 只在 L26 以後出現。",
+  "list": [
+   {
+    "ch": "R",
+    "tile": "mini_puffs",
+    "kind": "snack",
+    "badge": "饅",
+    "name": "小饅頭",
+    "art": "art/tiles/final/R_jiji_mini_puffs.png"
+   },
+   {
+    "ch": "G",
+    "tile": "feed_leaf",
+    "kind": "feed",
+    "badge": "葉",
+    "name": "飼料",
+    "art": "art/tiles/final/G_jiji_feed_leaf.png"
+   },
+   {
+    "ch": "Y",
+    "tile": "bone_heart_plush",
+    "kind": "toy",
+    "badge": "骨",
+    "name": "骨頭布偶",
+    "art": "art/tiles/final/Y_jiji_toy_bone_heart.png"
+   },
+   {
+    "ch": "B",
+    "tile": "squeaky_ball",
+    "kind": "toy",
+    "badge": "啾",
+    "name": "揪揪球",
+    "art": "art/tiles/final/B_jiji_squeaky_ball.png"
+   },
+   {
+    "ch": "O",
+    "tile": "towel",
+    "kind": "comfort",
+    "badge": "巾",
+    "name": "小浴巾",
+    "art": "art/tiles/final/O_jiji_towel.png"
+   }
+  ],
+  "assets": {
+   "version": "0.7.16",
+   "note": "v0.7.16 到位的美術（art/tiles/final/，雪月完成；企劃沒有動美術檔）。iOS 以這裡的檔名與尺寸為準。",
+   "overlayMapleLeaf": {
+    "file": "art/tiles/final/overlay_maple_leaf.png",
+    "master": "art/tiles/final/master/overlay_maple_leaf_master.png",
+    "sizePx": 240,
+    "usedFor": "L14 起的落葉蓋子（nuisance）",
+    "placement": "已經擺在 240×240 方塊上的位置（斜放左上、離邊約 5%）：直接疊在方塊上，不要再縮放或移動；方塊縮放時一起縮。",
+    "coverage": {
+     "outlineBoxPct": 40,
+     "leafFacePct": 20,
+     "note": "「約 40%」指楓葉外框（含葉柄）佔格子；葉面實際蓋住約 20%。維持現在大小，不放大（蓋到 30–40% 葉面時，飼料與骨頭布偶大半被蓋住、難認）。"
+    },
+    "look": {
+     "color": "#B8641B（葉面中位數約 RGB 183,99,25）",
+     "opacityMax": 0.82,
+     "outline": "深褐細描邊、淺葉脈"
+    },
+    "layer": "疊在方塊圖上、角標之下的上一層：順序＝方塊圖 → 楓葉 → 角標；右下角留空，角標永遠看得到。",
+    "check": "有／無角標、飼料、骨頭布偶、小浴巾蓋上楓葉都讀得出（雪月 board_mockup_maple_leaf_8.png）。"
+   },
+   "itemIcons": {
+    "dir": "art/tiles/final/items/",
+    "files": {
+     "snack": {
+      "1x": "item_snack.png 240×240",
+      "2x": "item_snack@2x.png 480×480",
+      "shows": "小饅頭（淺藍盤上 4 顆）"
+     },
+     "toy": {
+      "1x": "item_toy.png 240×240",
+      "2x": "item_toy@2x.png 480×480",
+      "shows": "骨頭布偶"
+     },
+     "feed": {
+      "1x": "item_feed.png 120×120",
+      "2x": "item_feed@2x.png 240×240",
+      "shows": "水彩綠葉"
+     }
+    },
+    "shownAt": "補給彈窗 110 pt、連鎖動畫 72 pt（iPad 2x 用 @2x）。小浴巾不是獎勵物品，沒有圖示。",
+    "replaces": "舊的 item_snack（骨頭餅乾）、item_toy（飛盤）、item_feed（一碗飼料）"
+   },
+   "goalThumbs": {
+    "dir": "art/tiles/final/goal_thumbs/",
+    "names": [
+     "goal_thumb_squeaky_ball",
+     "goal_thumb_bone_heart_plush",
+     "goal_thumb_towel"
+    ],
+    "sizesPx": {
+     "1x": 36,
+     "2x": 72,
+     "3x": 108,
+     "hi": 120
+    },
+    "useThis": "目標卡實際顯示 52 pt（多個目標）／60 pt（單一目標）；iPad 2x＝104／120 px，一律用 *_120.png（再縮到 52 pt 對應的 104 px 也不糊）。36／72／108 只是備用。",
+    "badge": "小圖不畫角標；角標由遊戲自己畫（位置依方塊角標規則；縮圖尺寸下的字級由 UIUX 定）。",
+    "note": "目標卡只有揪揪球、骨頭布偶、小浴巾三張縮圖；饅頭（snack）、飼料（feed）、玩具（toy）類目標用 items/ 的圖示。"
+   },
+   "checks": {
+    "jamVsTowel": {
+     "passed": true,
+     "deltaE": 23,
+     "file": "art/tiles/final/check_jam_vs_towel.png",
+     "note": "果醬（#E8553A、不透明度 0.40）蓋在小浴巾上，色差 ΔE 約 23，分得開；果醬的波浪邊與鎖頭、浴巾的捲與緞帶都還看得到。"
+    }
+   }
+  }
+ },
  "cascade": {
   "refillNoMatchChance": 0.8,
   "goalWeight": 1,
@@ -2965,7 +3251,7 @@ window.DESIGN.tuning = {
   "notes": "refillNoMatchChance：落下補進的新方塊若會立刻和旁邊連成 3 個，依此機率改成不會連的顏色（仍照生成權重挑）。goalWeight／rewardWeight：第 2 波以後（連鎖）消掉的格子計入目標／換算的權重；1.0＝看到消掉的都算（建議維持，媽媽看得懂）。v0.7.12：refillNoMatchChanceInChain＝已經連到第 2 段之後，那一波補進的方塊改用這個機率（null＝同 refillNoMatchChance，不另外處理）。本版維持 null、0.8 不改：模擬量到一般玩家 L11 起每局（每次出門）約有 2 段 3–5 次、3 段 1.3–2 次、4 段以上 1–1.5 次，連鎖本來就看得到（見 core-loop §V.12）；放寬會讓 L6–L10 也變簡單（已定的難度不能動），只留這個開關給試玩後再用。"
  },
  "cascadeBonus": {
-  "status": "【已定 2026-12-08，木耳經雪月轉達】方案 A，L20 起：連 3 段＝心情 +1 格（+20）；連 4 段以上＝心情 +1 格（+20）＋本關獎勵零食 +1（每關最多 2 份）；一步只看最高段、只給一次；不加金幣。比較過的方案 B／C 見 options（不採用）。",
+  "status": "【已定 2026-12-08，木耳經雪月轉達】方案 A，L20 起：連 3 段＝心情 +20（條的 1／5）；連 4 段以上＝心情 +20＋本關獎勵零食 +1（每關最多 2 份）；一步只看最高段、只給一次；不加金幣。比較過的方案 B／C 見 options（不採用）。",
   "enabled": true,
   "fromLevel": 20,
   "depthDefinition": "【v0.7.13 採用 iOS 假設】每一波「找三連 → 消除 → 落下補進」算一段。一次交換之後：第 1 次消除＝第 1 段；方塊落下補進後自己又消掉＝第 2 段，再消＝第 3 段…。只算同一步之內；洗牌、開局整理不算。線消、果醬擦掉都照常算在那一段裡。",
@@ -2988,19 +3274,19 @@ window.DESIGN.tuning = {
    }
   ],
   "bagItemsPerLevelCap": 2,
-  "refillNote": "mood 20＝心情補 1 格（以基礎上限 100 算；成長品讓上限變大時仍是 +20，不乘倍率）。已滿就不補、不另外提示。L22／L28 的目標就是心情滿格，連鎖也會幫忙，這是想要的（連著消＝小吉更開心）。",
+  "refillNote": "mood 20＝心情條補 1／5（以基礎上限 100 算；成長品讓上限變大時仍是 +20，不乘倍率）。已滿就不補、不另外提示。L22／L28 的目標就是心情條滿，連鎖也會幫忙，這是想要的（連著消＝小吉更開心）。",
   "bagItemsNote": "多的零食加進本關過關獎勵（獎勵頁「零食 ×n」多 1，並顯示 reward.cascadeSnack），不是馬上進點心櫃；同一般獎勵，這一局累了停下或按回家就不給。每關最多 2 份。",
   "noCoins": "不加金幣：L15 開放購買、L30 小物店的金幣節奏不受影響。",
   "noSpecialTiles": "不生成特殊方塊：那是要再教一次的新操作，違反一次只教一件事。",
   "teach": {
    "tutorial": "tutorial.B20",
-   "when": "L20 起第一次出現 3 段以上、心情格補上之後（提醒型 8 秒，只一次；排隊照 unlock.tutorialQueue 的 otherRemind）"
+   "when": "L20 起第一次出現 3 段以上、心情條補上之後（提醒型 8 秒，只一次；排隊照 unlock.tutorialQueue 的 otherRemind）"
   },
   "options": {
-   "A": "【已定 2026-12-08】連 3 段：心情 +1 格；連 4 段以上：心情 +1 格＋本關獎勵多一份零食（每關最多 2 份）。L20 起。",
-   "B": "連 3 段：比較低的那條 +1 格（體力或心情）；連 4 段以上：同上＋多一份零食。L20 起。比較救急，但『哪條會補』媽媽比較不容易看懂。",
+   "A": "【已定 2026-12-08】連 3 段：心情 +20（條的 1／5）；連 4 段以上：心情 +20＋本關獎勵多一份零食（每關最多 2 份）。L20 起。",
+   "B": "連 3 段：比較低的那條 +20（體力或心情）；連 4 段以上：同上＋多一份零食。L20 起。比較救急，但『哪條會補』媽媽比較不容易看懂。",
    "C": "只有畫面與小吉反應，不給任何東西（enabled=false）。對平衡零影響。",
-   "strength": "A10：A 的強度減半（心情 +10，半格）；格子看不出半格，不建議。",
+   "strength": "A10：A 的強度減半（心情 +10，條的 1／10）；條上差別太小，不建議。",
    "timing": "fromLevel 20（預設，L20 里程碑關＝L18 開心球之後第 2 個練習關，盤面新元素空位）或 29（L27 吱吱玩具之後第 2 個練習關）；L1–L10 不可開（難度已定）。"
   },
   "sim": "sim_v07.Run._cascade_bonus；實驗 design/sim/exp_v0712/（casc.py、show.py、res_*.json）。"
@@ -3021,7 +3307,7 @@ window.DESIGN.tuning = {
     "glow": "金黃柔光 #FFD36B，透明度 45%：亮 0.2 秒、停 0.3 秒、淡出 0.5 秒（只亮一次）",
     "particles": "小光點 20 顆往上飄 0.8 秒；有獎勵時另有 3 顆小愛心從棋盤飛到左欄心情列 0.6 秒",
     "tileBounce": "6 pt、0.18 秒",
-    "pet": "小吉原地跳一下（16 pt，0.6 秒）；泡泡 uiCopy.cascade.bark3 顯示 1.2 秒；有獎勵時心情列補 1 格（沿用既有補格動畫）",
+    "pet": "小吉原地跳一下（16 pt，0.6 秒）；泡泡 uiCopy.cascade.bark3 顯示 1.2 秒；有獎勵時心情條補約 1／5 條長（v0.7.16 連續條：愛心先飛，到了條才滑上去 0.5 秒）",
     "sfx": "再升半音"
    },
    "4": {
@@ -3370,19 +3656,19 @@ window.DESIGN.tuning = {
      106,
      117,
      169,
-     172,
+     222,
      226,
-     231,
+     241,
      230,
      227,
      225,
      224,
-     234,
-     245,
-     307,
-     345,
-     394,
-     429
+     244,
+     255,
+     312,
+     340,
+     384,
+     439
     ],
     "noBuy": [
      7,
@@ -3748,7 +4034,7 @@ window.DESIGN.tuning = {
     ],
     "storyHook": "接球前，媽媽做了便當",
     "showcaseLevel": "L006",
-    "howSheFeelsIt": "接球跑來跑去，體力是本關主要停下原因；帶便當體力多一格，比較撐得到最後"
+    "howSheFeelsIt": "接球跑來跑去，體力是本關主要停下原因；帶便當體力多一截，比較撐得到最後"
    },
    {
     "id": "water_bottle",
@@ -4156,7 +4442,7 @@ window.DESIGN.tuning = {
    {
     "level": "L020",
     "id": "cascadeBonus",
-    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +1 格；4 段以上再多一份零食）【已定 2026-12-08】",
+    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +20（條的 1／5）；4 段以上再多一份零食）【已定 2026-12-08】",
     "tutorial": "tutorial.B20"
    },
    {
@@ -4168,7 +4454,7 @@ window.DESIGN.tuning = {
    {
     "level": "L026",
     "id": "color5",
-    "desc": "第 5 色：起司",
+    "desc": "第 5 色：小浴巾（comfort 種類，消了心情 +1，不補體力、不算零食）",
     "tutorial": "tutorial.B26"
    }
   ],
@@ -4185,7 +4471,7 @@ window.DESIGN.tuning = {
     "name": "連續崩塌獎勵",
     "introLevel": "L020",
     "tutorial": "tutorial.B20",
-    "look": "見 tuning.cascadeFx（L1 起就有畫面與小吉反應）；L20 起連 3 段以上，愛心飛到心情列、補 1 格；4 段以上再有零食飛到小吉腳邊。",
+    "look": "見 tuning.cascadeFx（L1 起就有畫面與小吉反應）；L20 起連 3 段以上，愛心飛到心情條、補 1／5 條長；4 段以上再有零食飛到小吉腳邊。",
     "rule": "不需要新操作、不生成特殊方塊、不加金幣。數值見 tuning.cascadeBonus。【已定 2026-12-08，方案 A】",
     "sim": "sim_v07.Run._cascade_bonus：一步只看最高段，補心情、加過關零食（每關上限 2）。"
    },
@@ -4194,7 +4480,7 @@ window.DESIGN.tuning = {
     "name": "小麻煩",
     "introLevel": "L014",
     "tutorial": "tutorial.B14",
-    "look": "乾枯落葉半透明蓋在方塊上，還看得到下面的顏色與圖案（葉脈淺淺畫出來）。不是新的一種方塊。",
+    "look": "橘褐色五尖楓葉（水彩、深褐細描邊）半透明蓋在方塊上，還看得到下面的顏色與外形；楓葉斜放在方塊左上，右下角留給角標，角標畫在楓葉上面。美術：art/tiles/final/overlay_maple_leaf.png。不是新的一種方塊。",
     "rule": "可以照常交換。消掉被蓋住的那幾個方塊，落葉就一起走。開局放固定片數，不會再掉下來，也不會卡住。沒有計時、不會因此停下。",
     "sim": "不擋交換；被消除的格子上落葉清掉，並隨方塊一起掉落。"
    },
@@ -4279,6 +4565,770 @@ window.DESIGN.tuning = {
   "speedBonus": false,
   "dailyStreakPressure": false,
   "note": "【已定 2026-12-06】沉浸、情感優先，不是速通：沒有計時與倒數、沒有步數上限與步數顯示、沒有星等或分數、沒有排名。模擬裡的「步數」只給企劃估長度，畫面不顯示。v0.7.5 已檢查 tuning、關卡、故事檔：沒有這類欄位。"
+ },
+ "bars": {
+  "version": "0.7.17",
+  "mode": "continuous",
+  "status": "【已定 2026-12-16；依 2026-12-08 木耳指示與 UIUX 提案，企劃 v0.7.16 落地】體力、心情由「5 格」改成連續的條。內部值、每步消耗、回補、停關條件一個數字都沒改。",
+  "notes": "畫面不寫數字；一律用「該條目前值 ÷ 該條上限」的比例。舊的 5 格（vitals.displayCells／cellFormula）廢棄。",
+  "unit": "內部值＝0–max 的點數（不變）；畫面與所有門檻都用占 max 的百分比。max＝vitals.max(100)＋min(growth.caps, Σ永久成長)；便當當關再 +20（只有體力）。",
+  "fill": {
+   "formula": "fill＝clamp(值 ÷ max, 0, 1)；條的像素＝x(值)，見 length.formula",
+   "minVisibleFillPt": 8,
+   "minVisibleRule": "值 > 0 時至少畫 8 pt（圓角一小段），條只在真的歸零（停關）時才全空。對應舊版「只要還有 1 點就亮 1 格」。",
+   "noNumbers": true,
+   "markers": {
+    "mood": "愛心（條左端，深褐）",
+    "stamina": "閃電（條左端，深褐）",
+    "note": "記號不只靠顏色；填色 mood #E57A9A、stamina #7CC38A（沿用 UIUX v0.9.5）。"
+   },
+   "ticks": null,
+   "ticksNote": "不畫 5 等分刻度（刻度會讓人又去數格）。若 UIUX 試玩後想要參考線，只能畫在條外緣的小短線、不超過 3 條；是 UIUX 的決定，企劃不要求。"
+  },
+  "length": {
+   "baseLengthPt": 382,
+   "perGrowthPointPt": 1.2,
+   "heightPt": 54,
+   "leftXPt": 40,
+   "bonusGapPt": 8,
+   "formula": "g＝min(caps, Σ永久成長)；長 L＝382＋1.2×g（沿用 v0.9.1，不變）。每點的長度 s＝(L − gap) ÷ (100＋g＋b)，b＝便當當關加的點數（0 或 20），gap＝b>0 時 8 否則 0。x(值)＝值×s（值 ≤ 100＋g）；值再往上的 b 點畫在「多出的一截」：x＝(100＋g)×s＋gap＋(值−100−g)×s。整條總長永遠是 L，不因便當變長。",
+   "bonusTail": {
+    "what": "便當（staminaMaxThisLevel +20）＝條最右邊多出一截（藍框 #2F6FB5，3 pt），20 點占整條約 1／6。開局這一截是滿的，之後照一般規則往下掉。",
+    "oldWas": "舊版＝第 6 格亮起（格 58×54、距 64）；總寬不變。連續條也維持總長不變，所以便當時前面主段會略微縮短約 1／6（這是正確的：同樣一格點數變少了）。",
+    "copy": "tutorial.U06b「便當讓體力多一截」；shop.items.bento.desc「體力多一截」。"
+   },
+   "growthGrowth": {
+    "what": "永久成長（睡墊 +5 等）＝整條變長 1.2 pt／點，左緣不動；變長的那一刻新長出的部分閃一下藍框＋舊右緣虛線 1.5 秒（沿用 v0.9.1 §14J）。",
+    "sleep_pad": "體力 +5 → 長 382→388",
+    "copy": "U24a「體力條變長一點了」；U33a「心情條變長了」；U54a「兩條都變長了」。",
+    "visibleNote": "看得出來得靠演出：變長那一刻新長出的部分加藍框、舊右緣畫虛線 1.5 秒（沿用 v0.9.1 §14J），同時條的填色比例會因上限變大而略降（例：滿的 100／100 → 100／105 ≈ 95%），所以演出要讓「長出來的那截」先空著、再慢慢補滿（0.6 秒），媽媽才看得到「多了一截」。"
+   },
+   "examples": [
+    {
+     "g": 0,
+     "b": 0,
+     "lengthPt": 382,
+     "ptPerPoint": 3.82
+    },
+    {
+     "g": 5,
+     "b": 0,
+     "lengthPt": 388,
+     "ptPerPoint": 3.7
+    },
+    {
+     "g": 0,
+     "b": 20,
+     "lengthPt": 382,
+     "ptPerPoint": 3.12,
+     "mainPt": 311.7,
+     "tailPt": 62.3,
+     "gapPt": 8,
+     "note": "L6 剛拿到便當：主段 312、間隙 8、藍框尾段 62（加總 382）"
+    },
+    {
+     "g": 10,
+     "b": 20,
+     "lengthPt": 394,
+     "ptPerPoint": 2.97,
+     "mainPt": 326.6,
+     "tailPt": 59.4,
+     "gapPt": 8,
+     "note": "成長 +10＋便當"
+    },
+    {
+     "g": 20,
+     "b": 20,
+     "lengthPt": 406,
+     "ptPerPoint": 2.84,
+     "mainPt": 341.1,
+     "tailPt": 56.9,
+     "gapPt": 8,
+     "note": "目前能到的最大：成長 +20＋便當"
+    }
+   ]
+  },
+  "motion": {
+   "changeOnlyWhenMoveSettles": true,
+   "liveDuringPlay": "條只在玩家交換方塊後、這一步（含連鎖）全部結算完才動；沒有時間流逝造成的下降（vitals.timeDecay＝null）；閒置不動。",
+   "tweenSec": 0.5,
+   "tweenNote": "從這一步開始前的值，一次補間到結算後的淨值（扣掉消耗、加上回補）；不要先掉下去再升上來。連鎖途中不更新條；唯一例外是連鎖獎勵的愛心（見 cascadeBonus）：愛心先飛，到了才補條。",
+   "snackItem": "按「點心」＝條 0.6 秒內補到新值，同時小吉吃／玩的動作（giveToPetSec）。",
+   "revive": "平安鈴復活：條從空 0.8 秒補到 30%。",
+   "reduceMotion": "減少動態效果時補間改 0.2 秒淡入淡出式的跳到新值（不滑動）。",
+   "clockNote": "沒有倒數、沒有計時；條不會自己掉。",
+   "refill": {
+    "decision": "條變動一律平滑：一般每步 0.5 秒、點心 0.6 秒、平安鈴 0.8 秒、減少動態效果 0.2 秒（沿用 v0.7.16）。",
+    "glow": {
+     "when": "只有「補上去」（值變多）時",
+     "look": "條的填色整體加一層暖白柔光 #FFF3C4，透明度 0→0.35→0",
+     "sec": 0.6,
+     "times": 1,
+     "note": "一次補間只亮一次（<1 次／秒，符合 UIUX §2.5），不閃、不用紅色；下降時不亮。減少動態效果時不亮，只換值。"
+    },
+    "smallGain": "一個方塊只補 1–2 點（約 4–8 pt），太小看不出；所以光只在一次補 ≥5 點（約 19 pt）或點心、連鎖獎勵、平安鈴時亮。",
+    "glowMinGainPoints": 5
+   }
+  },
+  "stop": {
+   "failAt": 0,
+   "check": "每步（含全部連鎖）結算完；體力或心情任一 ≤ 0 就停。先判目標（同一步達標又歸零＝過關），兩條同時歸零回報體力。與 v0.7.15 完全相同。",
+   "displayAtStop": "條在停下的那一刻才畫成全空；值 ≤ 0.x 但 > 0 時仍畫 minVisibleFillPt。",
+   "floorLevels": "L3–L5 保底 10：條停在 10%，不會停關。"
+  },
+  "assist": {
+   "note": "輔助判定的門檻數字都沒改，只是把「格」換算成「%」。與小吉狀態動畫的門檻（petState）是兩套：動畫是看得到的表情；這裡是字幕、提示、自動點心。",
+   "lowLineBelowPct": 40,
+   "lastLineBelowPct": 20,
+   "bestHintLowPct": 40,
+   "autoUseBelowPoints": 20,
+   "autoUseNote": "autoUse／vitals.warnAt 是「點數」不是百分比：上限變大時仍是 20 點（上限 120 時約 17%）。不改。",
+   "wasCells": {
+    "lowLine": "≤2 格＝≤40%",
+    "lastLine": "≤1 格＝≤20%",
+    "bestHint": "≤2 格＝≤40%",
+    "V05": "≤3 格＝≤60%"
+   }
+  },
+  "triggers": {
+   "V05": {
+    "vital": "stamina",
+    "atOrBelowPct": 60,
+    "wasCells": 3,
+    "note": "L5 體力第一次降到 60% 以下（條剩六成）時出現 V05。"
+   },
+   "vital.lowLine": {
+    "atOrBelowPct": 40,
+    "oncePerBarPerLevel": true
+   },
+   "vital.lastLine": {
+    "atOrBelowPct": 20,
+    "oncePerBarPerLevel": true,
+    "renamedFrom": "vital.lastCellLine"
+   }
+  },
+  "hintFrequency": {
+   "source": "design/sim/exp_v0716/hints.py（trace N=200，v0.7.15 數值，L6–L30 平均；每關每局，一條掉到該值以下至少一次的機率；只算會下降的條）",
+   "rows": {
+    "不買・一般": {
+     "體力<40": 0.65,
+     "體力<20": 0.44,
+     "心情<60": 0.55,
+     "心情<40": 0.34,
+     "心情<30": 0.25,
+     "心情<20": 0.17
+    },
+    "不買・新手": {
+     "體力<40": 0.72,
+     "體力<20": 0.55,
+     "心情<60": 0.64,
+     "心情<40": 0.43,
+     "心情<30": 0.33,
+     "心情<20": 0.24
+    },
+    "愛買・一般": {
+     "體力<40": 0.57,
+     "體力<20": 0.35,
+     "心情<60": 0.37,
+     "心情<40": 0.21,
+     "心情<30": 0.16,
+     "心情<20": 0.1
+    },
+    "愛買・新手": {
+     "體力<40": 0.67,
+     "體力<20": 0.49,
+     "心情<60": 0.46,
+     "心情<40": 0.29,
+     "心情<30": 0.22,
+     "心情<20": 0.15
+    }
+   },
+   "reading": "「小吉快累了，吃點東西」(體力<40) 約每 3 關出現 2 次（不買）。這與 v0.7.15 的「剩 2 格」字幕完全一樣，沒有變多。若想少一點，改成 lowLineBelowPct 20（約每 2 關 1 次）是企劃的備選，需要木耳決定。"
+  },
+  "goalMeter": {
+   "what": "L8、L22、L28 的「讓小吉開心到旗子那裡」（v0.7.18 前的舊字含「滿格」二字，已改）（goal.mood100，目標值 100 點）。",
+   "display": "目標卡畫一條小的心情條，終點旗在 100 點的位置（上限 100 時＝條的最右端；上限 105–120 時略在右端之前）；不寫數字。舊的 vital.cellsOf5「{n}／5 格」廢棄。",
+   "numbersUnchanged": true
+  },
+  "convert": [
+   {
+    "item": "每步消耗（各關 perLevel：L3 心情 5、L4 兩條 6、L5 8；L6–L30 體力 8.8–13、心情 10–14.5；再乘盤面／顏色係數與道具、成長減免）",
+    "internal": "例 L6：體力 10.3、心情 10.3 點／步",
+    "old": "體力每步約半格（掉 1／2 格）；要跨格才看得到",
+    "new": "每步條縮短約 9–13%（≈34–50 pt），每一步都看得出在往下；一步的下降量遠大於一個方塊的回補，條的感覺是「一路掉、消得好就掉得慢」"
+   },
+   {
+    "item": "飼料 +2 體力／個",
+    "internal": "+2",
+    "old": "跨格才看得到",
+    "new": "每個 +2%（≈7.6 pt）；一次消 3 個＝約 +6%，條輕輕往右長"
+   },
+   {
+    "item": "零食 +1 體力 +1 心情／個",
+    "internal": "+1／+1",
+    "old": "幾乎看不到",
+    "new": "每個 +1%（≈3.8 pt）；3 個＝+3%（≈11 pt）"
+   },
+   {
+    "item": "玩具 +2 心情／個",
+    "internal": "+2",
+    "old": "跨格才看得到",
+    "new": "每個 +2%"
+   },
+   {
+    "item": "小浴巾（comfort，v0.7.15）+1 心情／個",
+    "internal": "+1",
+    "old": "（v0.7.15 之前沒有）",
+    "new": "每個 +1%、3 個 +3%（≈11 pt）：只是輕輕一點，和 B26「消小浴巾，心情多一點」一致；比玩具（+2%）小一半"
+   },
+   {
+    "item": "點心鈕：零食 +25 體力／+10 心情；飼料 +35 體力；玩具 +40 心情",
+    "internal": "同左",
+    "old": "跳 1–2 格",
+    "new": "條 0.6 秒補上去（以上限 100 算＝+25%、+35%、+40%；上限更大時百分比略小）"
+   },
+   {
+    "item": "元氣便當 +20 體力上限（當關）",
+    "internal": "stamina max +20",
+    "old": "第 6 格亮起（多一格）",
+    "new": "條最右端多出藍框一截（約 1／6 條長），開局是滿的；文案「多一截」"
+   },
+   {
+    "item": "軟軟睡墊（體力 +5）／鈴鐺球（心情 +5）／鈴鐺項圈（兩條各 +5）等永久上限",
+    "internal": "max +5",
+    "old": "5 格不變、每格變寬（條長 +6 pt）",
+    "new": "整條變長 6 pt（382→388），新長出來的部分閃一下；文案「條變長」"
+   },
+   {
+    "item": "舒服靠墊（心情消耗 −5%）等消耗減免",
+    "internal": "decay ×0.95",
+    "old": "沒有畫面",
+    "new": "沒有畫面（心情條掉得慢一點）；文案維持「心情不容易低」"
+   },
+   {
+    "item": "連鎖獎勵 心情 +20（L20 起連 3 段以上）",
+    "internal": "+20 點（不乘上限）",
+    "old": "補 1 格",
+    "new": "心情條補約 1／5 條長（上限 100 時＝20%≈76 pt）：3 顆愛心先飛 0.6 秒，到了條才滑上去 0.5 秒"
+   },
+   {
+    "item": "平安鈴 reviveOnceTo 30",
+    "internal": "歸零時改成 30",
+    "old": "跳到 2 格",
+    "new": "條從空 0.8 秒補到 30%，小吉狀態＝偏低"
+   },
+   {
+    "item": "L8 心情起點 20",
+    "internal": "start 20",
+    "old": "1 格",
+    "new": "條 20%（小吉狀態夾在「偏低」，不顯示「很低」，見 petState.clamp）"
+   },
+   {
+    "item": "L3–L5 保底 10",
+    "internal": "floor 10",
+    "old": "停在 1 格",
+    "new": "條停在 10%（同樣夾在「偏低」）"
+   },
+   {
+    "item": "停關 failAt 0",
+    "internal": "值 ≤ 0",
+    "old": "0 格",
+    "new": "條全空；有 1 點以上就仍畫 8 pt"
+   }
+  ],
+  "deprecated": {
+   "vitals.displayCells": "5 格廢棄；原型若仍讀 C.vitals.cells／cellsOf()，改讀 bars。",
+   "vitals.cellFormula": "格數＝ceil(值÷(max÷5)) 廢棄。",
+   "uiCopy.vital.cellsOf5": "移到 uiCopy.vital.deprecated。",
+   "uiCopy.vital.lastCellLine": "改名 uiCopy.vital.lastLine（字不變）。"
+  },
+  "growthVisibility": {
+   "question": "永久成長 +5（如睡墊）以前畫面上只多 6 pt，連續條會不會比較看得出來？",
+   "answer": "長度本身沒有變好認：+5 仍然只讓條長 6 pt（382→388，約 1.6%），連續條和 5 格一樣。舊版是「5 格不變、每格變寬」，新版是「整條變長」，差別只在沒有格子線，右端多出來的一小段比較像「長了一截」。",
+   "whatMakesItVisible": "看得出來得靠演出：變長那一刻新長出的部分加藍框、舊右緣畫虛線 1.5 秒（沿用 v0.9.1 §14J），同時條的填色比例會因上限變大而略降（例：滿的 100／100 → 100／105 ≈ 95%），所以演出要讓「長出來的那截」先空著、再慢慢補滿（0.6 秒），媽媽才看得到「多了一截」。",
+   "verdict": "連續條本身不會讓 +5 更好認；配合演出（藍框＋虛線＋補滿）才看得出來。演出沿用既有設計，不新增。"
+  }
+ },
+ "petState": {
+  "version": "0.7.17",
+  "enabled": true,
+  "status": "【v0.7.17 修訂】門檻不變（心情 90／60／30、體力 70／40／20）。依 2026-12-08 木耳原始指示與 UIUX 原始提案：體力滿滿＝跑、跳、繞圈；心情滿滿＝和媽媽互動；心情 30–59＝安靜坐著；很低＝趴下＋提示。",
+  "basis": "percentOfMax",
+  "evaluate": "每步結算完、條的補間結束後（0.5 秒後）評估一次；吃點心後也評估一次。不在連鎖途中評估。",
+  "zones": {
+   "mood": {
+    "high": 90,
+    "mid": 60,
+    "low": 30
+   },
+   "stamina": {
+    "high": 70,
+    "mid": 40,
+    "low": 20
+   },
+   "rule": "值% ≥ high → high（滿滿）；≥ mid → mid（還好）；≥ low → low（偏低）；其餘 → crit（很低）。",
+   "names": {
+    "high": "滿滿",
+    "mid": "還好",
+    "low": "偏低",
+    "crit": "很低"
+   }
+  },
+  "hysteresis": {
+   "points": 3,
+   "down": "往下要掉到門檻 −3 以下才換區（例：心情 60 的門檻，要掉到 <57 才變偏低）",
+   "up": "往上要回到門檻 +3 以上才換區（要 ≥63 才變回還好）",
+   "minDwellSec": 1.2,
+   "dwellNote": "同一條 1.2 秒內最多換一次區；吃點心一次跳兩區以上直接到最後那區，不經過中間。",
+   "firstEval": "進關第一次評估不套用滯後（直接依起始值）。",
+   "evidence": "trace N=200（L6–L30）：每局每關換區次數 無滯後 3.3–4.3 → 滯後 3 點 2.6–3.2（少約 20%）；滯後 5 點 2.1–2.8。選 3 點：消除一次回補 3–6 點，3 點能擋住「來回跳」又不會讓小吉反應慢半拍。"
+  },
+  "clamp": {
+   "cannotStopZone": "low",
+   "rule": "這條在這一關不可能讓關卡停下時（保底關 L3–L5；本關不下降的條，如 L8、L22、L28 的心情），小吉狀態最差只到「偏低」，不顯示「很低」，也不出現 lowLine／lastLine。",
+   "reason": "「很低」的樣子是趴下、耳朵垂下，等於告訴媽媽快停了；那種關其實不會停，不要讓她白擔心。"
+  },
+  "availability": "L1–L2 兩條都不顯示：小吉用預設（站、平靜）。L3 只有心情（體力視為 high）。L4 起兩條。",
+  "bodyChannels": {
+   "stamina": {
+    "high": {
+     "posture": "active",
+     "rig": "run／jump／circle",
+     "note": "跑、跳、繞圈（v0.7.16 寫「站直」，v0.7.17 改）"
+    },
+    "mid": {
+     "posture": "walk",
+     "rig": "walk",
+     "note": "走動（小步來回）"
+    },
+    "low": {
+     "posture": "sit",
+     "rig": "front_idle",
+     "breathSec": 2,
+     "note": "坐下、微喘"
+    },
+    "crit": {
+     "posture": "lie",
+     "rig": "sleepy",
+     "breathSec": 3.6,
+     "note": "趴下休息"
+    }
+   },
+   "mood": {
+    "high": {
+     "expr": "momInteract",
+     "tailHz": 3,
+     "earDeg": 0,
+     "eye": "happy",
+     "mouth": "tongue",
+     "note": "和媽媽互動（蹭腳、要抱抱、叼玩具）"
+    },
+    "mid": {
+     "expr": "calm",
+     "tailHz": 1.5,
+     "earDeg": 0,
+     "eye": "open",
+     "mouth": "closed"
+    },
+    "low": {
+     "expr": "quietSit",
+     "tailHz": 0.6,
+     "earDeg": 12,
+     "eye": "open",
+     "blinkSec": 4.5,
+     "mouth": "closed",
+     "note": "安靜坐著（UIUX 原始提案）"
+    },
+    "crit": {
+     "expr": "lieEarsDown",
+     "tailHz": 0,
+     "earDeg": 30,
+     "headDeg": -8,
+     "eye": "open",
+     "blinkSec": 6,
+     "mouth": "closed",
+     "sighOnEnter": true,
+     "note": "趴下、耳朵垂下＋提示"
+    }
+   },
+   "note": "v0.7.17：體力決定「能動多少」（跑跳繞圈／走／坐／趴），心情決定「想不想動、要不要找媽媽」。姿勢取比較沒力氣的那個；心情 ≤59 一律坐下、心情 <30 趴下。"
+  },
+  "combo": {
+   "rows": [
+    "mood high",
+    "mood mid",
+    "mood low",
+    "mood crit"
+   ],
+   "cols": [
+    "stamina high",
+    "stamina mid",
+    "stamina low",
+    "stamina crit"
+   ],
+   "cells": {
+    "high_high": {
+     "id": "pet.run_jump_circle+mom",
+     "look": "原地小跑／小跳／小繞圈（每 8–12 秒一小段）＋對媽媽互動（蹭腳、要抱抱、叼玩具；每 20–30 秒）",
+     "share": "0.29"
+    },
+    "high_mid": {
+     "id": "pet.walk+mom",
+     "look": "走動（小步來回）＋對媽媽互動（用走的）",
+     "share": "0.07"
+    },
+    "high_low": {
+     "id": "pet.sit_pant+momLook",
+     "look": "坐著微喘，抬頭看媽媽、尾巴搖",
+     "share": "0.02"
+    },
+    "high_crit": {
+     "id": "pet.lie+momLook",
+     "look": "趴著抬頭、尾巴拍地、看媽媽（累了但開心）；圖示泡泡（體力）",
+     "share": "<0.01"
+    },
+    "mid_high": {
+     "id": "pet.run_jump_circle+wag",
+     "look": "原地小跑／小跳／小繞圈；尾巴搖",
+     "share": "0.13"
+    },
+    "mid_mid": {
+     "id": "pet.walk+wag",
+     "look": "走動、尾巴慢搖（預設）",
+     "share": "0.17"
+    },
+    "mid_low": {
+     "id": "pet.sit_pant+wag",
+     "look": "坐著微喘、尾巴慢搖",
+     "share": "0.07"
+    },
+    "mid_crit": {
+     "id": "pet.lie_rest",
+     "look": "趴下休息、眼睛半睜；圖示泡泡（體力）",
+     "share": "0.005"
+    },
+    "low_high": {
+     "id": "pet.sit_quiet",
+     "look": "安靜坐著（UIUX：心情 30–59 安靜坐著）、尾巴很慢、耳朵稍往後",
+     "share": "0.04"
+    },
+    "low_mid": {
+     "id": "pet.sit_quiet",
+     "look": "安靜坐著、尾巴很慢",
+     "share": "0.05"
+    },
+    "low_low": {
+     "id": "pet.sit_quiet_pant",
+     "look": "安靜坐著、微喘、慢眨眼",
+     "share": "0.11"
+    },
+    "low_crit": {
+     "id": "pet.lie_rest",
+     "look": "趴下、耳朵垂、尾巴不動；圖示泡泡（體力）",
+     "share": "0.016"
+    },
+    "crit_high": {
+     "id": "pet.lie_ears_down",
+     "look": "趴下、耳朵垂下、尾巴不動（UIUX：心情 <30 趴下耳朵垂）＋圖示泡泡（心情）",
+     "share": "0"
+    },
+    "crit_mid": {
+     "id": "pet.lie_ears_down",
+     "look": "趴下、耳朵垂、嘆氣一次；圖示泡泡（心情）",
+     "share": "0.005"
+    },
+    "crit_low": {
+     "id": "pet.lie_ears_down",
+     "look": "趴下、耳朵垂、慢眨眼；圖示泡泡（心情）",
+     "share": "0.024"
+    },
+    "crit_crit": {
+     "id": "pet.lie_ears_down",
+     "look": "趴下、頭靠地、耳朵垂、眼睛快閉上；兩個圖示泡泡輪流（每 3 秒換）",
+     "share": "0.008"
+    }
+   },
+   "rule": "姿勢取「比較沒力氣」的那個：體力決定能不能動（滿滿跑跳、還好走、偏低坐、很低趴）；心情偏低（30–59）時不管體力多高都安靜坐著；心情很低（<30）時趴下、耳朵垂。share 沿用 v0.7.16 的停留占比（數值沒變）。"
+  },
+  "events": {
+   "priority": [
+    "停關過場（tired_cutscenes）",
+    "點心／玩具互動（giveToPet）",
+    "連續崩塌反應（cascadeFx.pet）",
+    "媽媽互動（momInteraction）",
+    "體力滿滿的跑跳繞圈",
+    "消除時的尾巴小反應",
+    "小吉狀態（本表）"
+   ],
+   "tiredRule": "體力 crit（趴）時，連續崩塌的「跳一下」改成「尾巴拍地 2 下」；體力 low 或心情 ≤59（坐）時改成「起身搖尾巴 0.6 秒再坐下」。其他等級照 cascadeFx。",
+   "queue": "事件播放中狀態改變，等事件結束再換（不打斷）。"
+  },
+  "transition": {
+   "crossfadeSec": 0.35,
+   "note": "沿用 pet_rig_config fadeSec 0.35。站↔坐↔趴＝姿勢圖淡入淡出；表情參數在 0.35 秒內線性插值。"
+  },
+  "reduceMotion": "減少動態效果：不跳、不繞圈；尾巴頻率照區、幅度減半；呼吸靜止；換區改 0.2 秒淡入淡出；嘆氣不做。",
+  "textHints": "小吉狀態沒有文字。文字提醒仍是 vital.lowLine／lastLine／autoUse（門檻見 bars.assist），與動畫分開。",
+  "art": {
+   "newImages": "v0.7.17：跑跳繞圈用現有 rig；互動需要的新圖見 artTodo（有備案）。",
+   "rigParams": "pet_rig_config 新增參數：earDeg（耳角）、tailHz、headDeg、blinkSec、breathSec；耳朵、尾巴、頭都已是獨立分件。",
+   "usesExisting": [
+    "side_idle",
+    "front_idle",
+    "sleepy"
+   ]
+  },
+  "motionByPlace": {
+   "level": {
+    "space": "關卡左欄只有「媽媽＋小吉」這一塊（y 658–872、腳底 872；媽媽在左 x≈100、小吉在右 x≈350）。小吉右邊就是棋盤外框（x 476 起）、下面是提示／點心鈕（y 888 起）、上面是狀態卡（到 y 646）。所以可用的水平範圍約 x 250–455（含身體寬度），上下約 210 pt。",
+    "spaceVerdict": "空間太小，做不了完整的跑圈：小吉身高 ≥176 pt（含耳朵），繞一整圈需要約 300 pt 寬。關內改用「原地小跑、小跳、小繞圈」，完整版放在家、院子、過關畫面。",
+    "run": {
+     "what": "原地小跑：用 run 動作的腿部循環，身體左右小幅移動",
+     "travelPt": 28,
+     "sec": 1.2,
+     "note": "左右各移 ≤14 pt，身體含耳朵不得越過 x 464（左欄右緣）或碰到媽媽"
+    },
+    "jump": {
+     "what": "原地小跳",
+     "heightPt": 16,
+     "sec": 0.6,
+     "note": "與連鎖第 3 段的跳（16 pt／0.6 秒）同高，耳朵頂端仍在狀態卡下緣 y 646 之下"
+    },
+    "circle": {
+     "what": "原地小繞圈：用 circle 動作，縮成小圈",
+     "radiusPt": 16,
+     "sec": 0.8,
+     "note": "與連鎖第 4 段的轉一圈（0.8 秒）同長"
+    },
+    "center": {
+     "standX": 350,
+     "burstCenterX": 340,
+     "shiftSec": 0.35,
+     "returnSec": 0.35,
+     "note": "v0.7.18（UIUX #4，同意）：關內跑／繞圈段開始時，小吉從站位 x≈350 在 0.35 秒內左移到 x≈340，以 340 為中心跑或繞圈；段結束後 0.35 秒回到 350。跑跳幅度不縮小（小跑左右共 28 pt、繞圈半徑 16 pt）。以 340 為中心時，身體最右緣離左欄右緣 x 464 多出約 10 pt 餘裕。小跳是原地、不需左移。"
+    },
+    "burst": {
+     "everySec": [
+      8,
+      12
+     ],
+     "movesPerBurst": [
+      1,
+      2
+     ],
+     "order": [
+      "run",
+      "jump",
+      "circle"
+     ],
+     "burstMaxSec": 2,
+     "note": "每 8–12 秒（隨機）做一小段：依序輪流 run→jump→circle，一段 1–2 個動作、合計 ≤2.0 秒（同 cascadeFx.caps.petActionPerMove）；其餘時間站著、尾巴大搖。只在玩家沒有正在操作、沒有事件時開始；玩家一交換方塊就在 0.35 秒內回到站姿。"
+    }
+   },
+   "roomAndYard": {
+    "run": {
+     "what": "跑一段",
+     "travelPt": [
+      120,
+      220
+     ],
+     "sec": [
+      1.5,
+      2.5
+     ]
+    },
+    "jump": {
+     "what": "跳",
+     "heightPt": 32,
+     "sec": 0.7
+    },
+    "circle": {
+     "what": "繞圈跑",
+     "radiusPt": [
+      60,
+      90
+     ],
+     "laps": 1,
+     "sec": 1.6
+    },
+    "burst": {
+     "everySec": [
+      10,
+      16
+     ],
+     "movesPerBurst": [
+      2,
+      3
+     ],
+     "burstMaxSec": 4,
+     "note": "客廳、院子都用這個（院子的小吉是 0.9 倍，距離同比縮小）；不跑進家具、名牌、按鈕；碰到邊界就轉身。"
+    },
+    "reward": "過關畫面（慶祝約 3 秒）體力滿滿：小吉跑一小圈＋跳一下（用關內尺寸的 1.5 倍），再接原本的彩帶＋跳。"
+   }
+  },
+  "momInteraction": {
+   "rule": "心情滿滿（≥90）時，小吉主動找媽媽玩。永遠不擋操作、不要求媽媽點任何東西、不出現手指或按鈕、不暫停棋盤。媽媽點小吉頭（既有摸頭）仍有效，但互動本身不需要。",
+   "inLevelMomPresent": "關卡左欄本來就有媽媽（媽媽在左 x≈100、小吉在右 x≈350，UIUX §3.11），所以關內的互動是對著畫面裡的媽媽做：小吉轉過去靠向媽媽。若某畫面真的沒有媽媽，改成小吉轉身面向玩家（螢幕方向）、把玩具叼到左欄前緣放下。",
+   "actions": [
+    {
+     "id": "rub",
+     "name": "蹭媽媽的腳",
+     "sec": 2,
+     "desc": "小吉往左走兩步到媽媽腳邊，身體貼著媽媽小腿左右蹭兩下，尾巴搖，再走回原位",
+     "needsArt": "蹭的身體擺動可用現有 side 分件做；靠過去的走路用 walk"
+    },
+    {
+     "id": "pickup",
+     "name": "要抱抱",
+     "sec": 2.2,
+     "desc": "小吉坐在媽媽面前，前腳抬起、抬頭看媽媽，尾巴搖；媽媽低頭微笑（眼睛換成 smile、頭輕點一下），小吉放下前腳",
+     "needsArt": "「前腳抬起要抱抱」的姿勢：現有沒有，列美術待辦；備案＝坐著（front_idle）抬頭＋尾巴快搖"
+    },
+    {
+     "id": "bringToy",
+     "name": "叼玩具過來",
+     "sec": 3,
+     "desc": "小吉轉身跑出左欄左緣外（畫面外），0.6 秒後叼著骨頭布偶回來，放到媽媽腳邊，坐下看媽媽；媽媽伸手摸牠的頭；小吉再把玩具叼走、回到原位",
+     "needsArt": "「嘴裡叼著骨頭布偶」的頭／嘴：現有沒有，列美術待辦；備案＝小吉走到媽媽腳邊、腳邊淡入骨頭布偶小圖 0.3 秒，停 1.2 秒後淡出，小吉尾巴搖"
+    }
+   ],
+   "order": [
+    "rub",
+    "pickup",
+    "bringToy"
+   ],
+   "schedule": {
+    "firstAfterEnterSec": 3,
+    "everySec": [
+     20,
+     30
+    ],
+    "maxPerLevel": 3,
+    "note": "進入心情滿滿後 3 秒做第一次，之後每 20–30 秒（隨機）一次，依序輪流 rub→pickup→bringToy；每關最多 3 次。心情掉出滿滿就停止排程（正在做的做完）。"
+   },
+   "doesNotInterrupt": "只在沒有事件、玩家沒有正在交換、連鎖沒有在跑時開始；開始後玩家交換方塊，互動在 0.35 秒內收尾回到狀態姿勢，方塊操作完全不受影響。",
+   "withStamina": {
+    "high": "照做",
+    "mid": "照做，但叼玩具改用 walk 不用 run",
+    "low": "小吉坐著，只做「抬頭看媽媽、尾巴搖」1.5 秒（不走動）",
+    "crit": "趴著，抬頭看媽媽、尾巴拍地 2 下、1.5 秒"
+   },
+   "home": "客廳／院子：媽媽若在畫面上（劇情、送禮）就對媽媽做；不在就朝向玩家（螢幕）做。每 25–40 秒一次，一次一種。",
+   "reward": "過關畫面：心情滿滿時，小吉對媽媽蹭一下＋抬頭，約 2 秒，接在慶祝之後。"
+  },
+  "lowHint": {
+   "decision": "保留既有 vital.lowLine／lastLine 的字；「圖示＋一句」做成：小吉頭上的小圖示泡泡＋既有字幕。不新增字幕句子。",
+   "iconBubble": {
+    "where": "小吉頭上方的小圓泡泡（直徑 64 pt），不擋臉、不蓋棋盤",
+    "staminaIcon": "點心（小饅頭）或飼料（綠葉）小圖，items/ 現有",
+    "moodIcon": "玩具（骨頭布偶）小圖",
+    "motion": "0.3 秒淡入、停到條件解除、0.3 秒淡出；不閃、不紅、不震動、沒有警示音",
+    "condition": "v0.7.18（UIUX #3）：該條 <20% 時出現（原本 ≤20%）；回到 >23%（+3 滯後）才消失。這樣體力「很低」（<20%）與泡泡出現的邊界完全對齊，剛好 20% 時不會出現「坐著喘＋泡泡」。字幕 vital.lastLine 仍是 ≤20%，不變。",
+    "showBelowPct": 20,
+    "showComparison": "<",
+    "hideAbovePct": 23,
+    "hideComparison": ">"
+   },
+   "adoptXiaojiTired": {
+    "text": "小吉累了",
+    "adopt": false,
+    "reason": "「小吉累了」已經是停下過場的第一句（tired.firstLine.stamina）。關內再用同一句，會讓媽媽以為已經停下、要重新開始。UIUX 舉的「小吉想吃點心」也不採用：既有「小吉快累了，吃點東西」已經說了該做什麼，另加一句只會多一種字。"
+   },
+   "existing": {
+    "lowLine": {
+     "stamina": "小吉快累了，吃點東西",
+     "mood": "小吉有點悶，玩個玩具"
+    },
+    "lastLine": {
+     "stamina": "體力只剩一點點",
+     "mood": "心情只剩一點點"
+    }
+   },
+   "frequencyOption": "體力 lowLine（≤40%）不買時約 65–72% 的關卡會出現（約每 3 關 2 次）；改成只在 ≤20% 出現可降到 44–55%。（v0.7.17 的選項；木耳 2026-12-21 已定案：維持 ≤40%。）"
+  },
+  "places": {
+   "level": "關卡內：依兩條的區決定；體力滿滿＝原地小跑／小跳／小繞圈（縮小版）；心情滿滿＝對左欄的媽媽互動（蹭腳、要抱抱、叼玩具），每 20–30 秒一次、每關最多 3 次；心情 ≤59 時坐下；很低時趴下並出現圖示泡泡。",
+   "home": "小吉的家（客廳／院子）：沒有關卡的體力、心情條。預設＝小吉開心的樣子：站著、尾巴慢搖，偶爾（每 15–25 秒）走一小段或跳一下；媽媽點小吉會有既有的摸頭反應。完整的跑、跳、繞圈只在「剛過關回到家的那一次」演出（若上一關結束時體力滿滿），其他時候不一直跑，免得像在催媽媽。",
+   "reward": "過關畫面：體力滿滿＝跑小圈＋跳；心情滿滿＝對媽媽蹭一下＋抬頭；其他區＝既有的開心跳。",
+   "tiredStop": "停下過場（含散步關停下）：不看兩條的區，照 tired_cutscenes 既有腳本（打哈欠／走到地毯→睡著→天亮→伸懶腰），狀態動畫在過場期間暫停。",
+   "walkPath": "散步目標卡上的小路：目前只有站牌圓點與旗子，沒有小吉的圖示，所以沒有小吉動畫。若 UIUX 之後在小路上加小吉小圖，體力滿滿時小圖用小跑步態、偏低時用走、很低時坐下；本版不做。"
+  },
+  "fullState": {
+   "decision": "「滿」（值＝上限）不另立狀態。",
+   "reason": "①心情目標是 100 點，上限因成長可到 105–120，所以「滿」有兩種意思（到 100／到上限），另立狀態會混淆；②滿滿區（心情 ≥90）已經是「和小吉互動」的狀態，值＝上限時行為一樣；③多一區就多一次換區，容易來回跳。",
+   "exception": "條畫到最右端時（值＝上限）加一次 0.6 秒的暖白柔光，只表示「滿了」，不改小吉行為。"
+  },
+  "artTodo": {
+   "items": [
+    {
+     "id": "A1",
+     "what": "小吉「前腳抬起要抱抱」姿勢（正面或側面，坐姿、兩前腳離地、抬頭）",
+     "for": "心情滿滿的互動 pickup",
+     "fallback": "坐著（front_idle）抬頭＋尾巴快搖"
+    },
+    {
+     "id": "A2",
+     "what": "小吉「嘴裡叼著骨頭布偶」的頭／嘴（側面，玩具露在嘴前）",
+     "for": "心情滿滿的互動 bringToy",
+     "fallback": "媽媽腳邊淡入骨頭布偶小圖（用 goal_thumbs 的骨頭布偶），停 1.2 秒後淡出"
+    },
+    {
+     "id": "A3",
+     "what": "小吉「蹭媽媽小腿」的身體擺動（側面，頭與身體左右貼蹭）",
+     "for": "心情滿滿的互動 rub",
+     "fallback": "用現有 side 分件左右平移 6 pt、身體輕傾 ±4°"
+    },
+    {
+     "id": "A4",
+     "what": "小吉頭上的「提示小泡泡」外框（64 pt 圓泡泡＋小尾巴），裡面放現有 items/ 圖示",
+     "for": "低值提示的圖示",
+     "fallback": "用既有白色圓角泡泡樣式縮小"
+    },
+    {
+     "id": "A5",
+     "what": "（選用）媽媽低頭微笑看小吉、伸手摸頭的動作",
+     "for": "pickup、bringToy 時媽媽的反應",
+     "fallback": "媽媽眼睛換 smile、頭輕點 3°（現有分件可做）"
+    },
+    {
+     "id": "A6",
+     "what": "（選用）原地小繞圈的側面轉身中間畫（現有 circle 動作若轉向不夠順再補）",
+     "for": "體力滿滿關內小繞圈",
+     "fallback": "用現有 circle 動作縮小播放"
+    }
+   ],
+   "note": "跑、走、跳、繞圈、坐、趴都已有 rig 動作（walk、run、jump、circle、front_idle、sleepy），不必新畫。A1、A2 是真正缺的；A3–A6 有備案。"
+  },
+  "decisions": {
+   "date": "2026-12-21",
+   "by": "木耳（經雪月轉達）",
+   "status": "【已定 2026-12-21】三項全部採用預設；不再是待確認。",
+   "items": [
+    {
+     "id": 1,
+     "topic": "提示字幕「小吉快累了，吃點東西」",
+     "decision": "體力 ≤40% 出現（bars.assist.lowLineBelowPct＝40，不變）"
+    },
+    {
+     "id": 2,
+     "topic": "心情滿滿找媽媽玩的頻率",
+     "decision": "每 20–30 秒一次，每關最多 3 次（不變）"
+    },
+    {
+     "id": 3,
+     "topic": "關卡中體力滿滿的小吉動作",
+     "decision": "原地小跑、小跳、小繞圈（縮小版，不變）"
+    }
+   ],
+   "uiuxAndIos": [
+    "UIUX #3：低值圖示泡泡出現條件 ≤20% 改 <20%（消失仍 >23%）。",
+    "UIUX #4：關內跑／繞圈段中心 x≈350 → x≈340（0.35 秒移過去），幅度不縮。",
+    "UIUX #6：goal.mood100 舊字（含「滿格」）→「讓小吉開心到旗子那裡」。",
+    "UIUX v0.9.6：goalBubble.L14 舊字（含「葉子」）→「媽媽，楓葉掉滿地！」。",
+    "iOS：perLevel.L003.goals 的舊 key（v0.6 帶入的飛盤目標名）→ collectPlush（數值 22 不變）。",
+    "UIUX #8：線框示意可用 15% 代表舊 1 格（只影響線框，不改遊戲數字）。"
+   ]
+  }
  }
 };
 window.DESIGN.tuningSource = "design/tuning_v0.7.json";

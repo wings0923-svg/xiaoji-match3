@@ -1,4 +1,4 @@
-/* 自動產生，請勿手改。來源：design/levels_1-10_story_v0.7.json（修改時間 2026-12-07T23:31:42.416Z）；產生於 2026-12-08T00:30:20.054Z
+/* 自動產生，請勿手改。來源：design/levels_1-10_story_v0.7.json（修改時間 2026-12-21T11:39:04.938Z）；產生於 2026-12-21T11:39:06.362Z
  * 重新產生：node prototype/tools/build_data.js */
 window.DESIGN = window.DESIGN || {};
 window.DESIGN.levels = {
@@ -150,7 +150,7 @@ window.DESIGN.levels = {
     },
     {
      "speaker": "player",
-     "text": "這是骨頭餅乾喔。"
+     "text": "這是小饅頭喔。"
     },
     {
      "speaker": "pet",
@@ -248,11 +248,11 @@ window.DESIGN.levels = {
     {
      "speaker": "pet",
      "text": "汪！",
-     "action": "叼著飛盤跑過來"
+     "action": "叼著骨頭布偶跑過來"
     },
     {
      "speaker": "player",
-     "text": "這是你的飛盤呀。"
+     "text": "這是你的布偶呀。"
     },
     {
      "speaker": "player",
@@ -301,10 +301,10 @@ window.DESIGN.levels = {
      "id": "g1",
      "type": "collect",
      "filter": {
-      "tile": "frisbee"
+      "tile": "bone_heart_plush"
      },
      "count": 22,
-     "text": "goal.frisbee"
+     "text": "goal.plush"
     }
    ],
    "vitals": {
@@ -621,7 +621,7 @@ window.DESIGN.levels = {
     {
      "speaker": "pet",
      "text": "汪汪！",
-     "action": "叼著網球跑過來"
+     "action": "叼著揪揪球跑過來"
     },
     {
      "speaker": "player",
@@ -740,7 +740,7 @@ window.DESIGN.levels = {
    "showcase": {
     "feature": "bento",
     "intent": "不用也能過，用了明顯輕鬆（讓她自己感受到好用；提示只是輔助）",
-    "howSheFeelsIt": "接球跑來跑去，體力是本關主要停下原因；帶便當體力多一格，比較撐得到最後",
+    "howSheFeelsIt": "接球跑來跑去，體力是本關主要停下原因；帶便當體力多一截，比較撐得到最後",
     "tuning": "每步消耗沿用（前 10 關難度已定，不另外加重）；靠本關本來就吃緊的那條來展示。",
     "sim": {
      "feature": "bento",
@@ -1763,10 +1763,10 @@ window.DESIGN.levels = {
      "id": "g1",
      "type": "collect",
      "filter": {
-      "tile": "frisbee"
+      "tile": "bone_heart_plush"
      },
      "count": 32,
-     "text": "goal.frisbee"
+     "text": "goal.plush"
     }
    ],
    "vitals": {
@@ -2143,10 +2143,10 @@ window.DESIGN.levels = {
      "id": "g1",
      "type": "collect",
      "filter": {
-      "tile": "tennis_ball"
+      "tile": "squeaky_ball"
      },
      "count": 34,
-     "text": "goal.ball"
+     "text": "goal.squeaky"
     }
    ],
    "vitals": {
@@ -2475,10 +2475,10 @@ window.DESIGN.levels = {
      "id": "g1",
      "type": "collect",
      "filter": {
-      "tile": "frisbee"
+      "tile": "bone_heart_plush"
      },
      "count": 34,
-     "text": "goal.frisbee"
+     "text": "goal.plush"
     }
    ],
    "vitals": {
@@ -2656,7 +2656,7 @@ window.DESIGN.levels = {
    "assumption": "【假設】L11–L30 骨架：目標與每步消耗由模擬粗估；v0.7.8 起含落葉／線消／果醬，之後仍要以試玩校正。",
    "newThing": {
     "boardElement": "cascadeBonus",
-    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +1 格；4 段以上再多一份零食）【已定 2026-12-08】",
+    "desc": "連續崩塌有獎勵（v0.7.12 預設：連 3 段以上心情 +20（條的 1／5）；4 段以上再多一份零食）【已定 2026-12-08】",
     "tutorial": [
      "B20"
     ]
@@ -3501,10 +3501,10 @@ window.DESIGN.levels = {
      "id": "g1",
      "type": "collect",
      "filter": {
-      "tile": "cheese"
+      "tile": "towel"
      },
      "count": 20,
-     "text": "goal.cheese"
+     "text": "goal.towel"
     }
    ],
    "vitals": {
@@ -3514,7 +3514,7 @@ window.DESIGN.levels = {
       "decay": [
        {
         "on": "move",
-        "amount": 12.5
+        "amount": 11.3
        }
       ]
      },
@@ -3563,7 +3563,7 @@ window.DESIGN.levels = {
    "assumption": "【假設】L11–L30 骨架：目標與每步消耗由模擬粗估；v0.7.8 起含落葉／線消／果醬，之後仍要以試玩校正。",
    "newThing": {
     "boardElement": "color5",
-    "desc": "第 5 色：起司",
+    "desc": "第 5 色：小浴巾（comfort 種類，消了心情 +1，不補體力、不算零食）",
     "tutorial": [
      "B26"
     ]
@@ -3573,16 +3573,21 @@ window.DESIGN.levels = {
    "storyIntro": [
     {
      "speaker": "player",
-     "text": "鄰居送來起司。"
+     "text": "洗好香香囉。"
     },
     {
      "speaker": "pet",
      "text": "汪汪！",
-     "action": "鼻子一直嗅"
+     "action": "甩甩毛，水珠到處飛"
     },
     {
      "speaker": "player",
-     "text": "一起來找起司。"
+     "text": "別動，用小浴巾包起來。"
+    },
+    {
+     "speaker": "pet",
+     "text": "汪！",
+     "action": "乖乖站好，眼睛瞇起來"
     }
    ],
    "storyOutro": [
@@ -3593,11 +3598,11 @@ window.DESIGN.levels = {
     {
      "speaker": "pet",
      "text": "汪。",
-     "action": "叼著起司鑽進狗屋"
+     "action": "裹著小浴巾，窩進狗屋"
     },
     {
      "speaker": "player",
-     "text": "那是你的家喔。"
+     "text": "暖呼呼的，睡吧。"
     }
    ]
   },
@@ -3654,7 +3659,7 @@ window.DESIGN.levels = {
      "filter": {
       "kind": "snack"
      },
-     "count": 30,
+     "count": 28,
      "text": "goal.pair.snack"
     },
     {
@@ -3663,7 +3668,7 @@ window.DESIGN.levels = {
      "filter": {
       "kind": "feed"
      },
-     "count": 30,
+     "count": 28,
      "text": "goal.pair.feed"
     }
    ],
@@ -3674,7 +3679,7 @@ window.DESIGN.levels = {
       "decay": [
        {
         "on": "move",
-        "amount": 10.5
+        "amount": 9.3
        }
       ]
      },
@@ -3745,30 +3750,30 @@ window.DESIGN.levels = {
      "bar": "mood",
      "typical": {
       "without": {
-       "stop": 0.004,
-       "med": 23,
-       "lowLine": 0.56,
-       "minCellsMedian": 1.8
+       "stop": 0.002,
+       "med": 25,
+       "lowLine": 0.643,
+       "minCellsMedian": 1.4
       },
       "with": {
-       "stop": 0.001,
-       "med": 23,
-       "lowLine": 0.34,
-       "minCellsMedian": 2.5
+       "stop": 0,
+       "med": 25,
+       "lowLine": 0.421,
+       "minCellsMedian": 2.2
       }
      },
      "novice": {
       "without": {
-       "stop": 0.006,
-       "med": 26,
-       "lowLine": 0.699,
-       "minCellsMedian": 1.1
+       "stop": 0.016,
+       "med": 27,
+       "lowLine": 0.738,
+       "minCellsMedian": 1
       },
       "with": {
-       "stop": 0.002,
-       "med": 25,
-       "lowLine": 0.472,
-       "minCellsMedian": 2.1
+       "stop": 0.007,
+       "med": 27,
+       "lowLine": 0.561,
+       "minCellsMedian": 1.8
       }
      }
     }
@@ -3976,7 +3981,7 @@ window.DESIGN.levels = {
       "decay": [
        {
         "on": "move",
-        "amount": 13
+        "amount": 11.8
        }
       ]
      },
@@ -4083,7 +4088,7 @@ window.DESIGN.levels = {
      "filter": {
       "kind": "snack"
      },
-     "count": 30,
+     "count": 28,
      "text": "goal.pair.snack"
     },
     {
@@ -4092,7 +4097,7 @@ window.DESIGN.levels = {
      "filter": {
       "kind": "feed"
      },
-     "count": 30,
+     "count": 28,
      "text": "goal.pair.feed"
     }
    ],
@@ -4103,7 +4108,7 @@ window.DESIGN.levels = {
       "decay": [
        {
         "on": "move",
-        "amount": 10
+        "amount": 8.8
        }
       ]
      },
@@ -4217,7 +4222,7 @@ window.DESIGN.levels = {
    ]
   }
  ],
- "version": "0.7.14",
+ "version": "0.7.18",
  "tiredCutscenesNote": "v0.7 方案 B：體力歸零用「小吉累了」、心情歸零用心情版第一句；飽足版已廢棄。文字以 tuning_v0.7.json uiCopy.tired 為準。",
  "extraSources": [
   "design/levels_11-30_story_v0.7.json",
