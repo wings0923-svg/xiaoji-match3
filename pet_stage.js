@@ -212,6 +212,17 @@
   }
   const HAND_R = /^mom_(arm_R_fore|hand_R)/;
 
+  // iPad 實機（Retina，devicePixelRatio=2）修正：drawMom／drawPet／drawMomImage 內部用 setTransform 直接指定矩陣，
+  //   會把事先設好的 DPR 縮放蓋掉，角色就畫成一半大小、縮在左上（浮在牆上、被對話框蓋住）。
+  //   給角色一個代理 context：所有 setTransform 都先乘上 DPR（和舞台 create() 的 C2 同一做法）。DPR=1 時行為完全不變。
+  function dprCtx(ctx, DPR, ox, oy) {
+    ox = ox || 0; oy = oy || 0;
+    const base = [DPR, 0, 0, DPR, ox * DPR, oy * DPR];
+    return { save() { ctx.save(); }, restore() { ctx.restore(); }, set globalAlpha(v) { ctx.globalAlpha = v; },
+      setTransform(a, b, c, d, e, f) { const m = mul(base, [a, b, c, d, e, f]); ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); },
+      drawImage(...a) { ctx.drawImage(...a); } };
+  }
+
   // ---------- 舞台 ----------
   function create(o) {
     const ui = o.ui, place = o.place, Lp = ui.layout[place];
@@ -533,8 +544,7 @@
       if (S.momBlinkAt < 0) { if (S.momBlinkAt < -0.12) S.momBlinkAt = 3 + Math.random() * 2; else if (eyes === 'open') eyes = 'blink'; }
       const mp = { angles: Object.assign({}, S.mom.angles, { mom_torso: (S.mom.angles.mom_torso || 0) + idleBreath }), eyes, mouth: mt.mouth || 'smile', handR: fc.mom ? null : mt.handR, handL: fc.mom ? null : mt.handL };
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-      const base = [DPR, 0, 0, DPR, -rect.x * DPR, -rect.y * DPR];
-      const C2 = { save() { ctx.save(); }, restore() { ctx.restore(); }, set globalAlpha(v) { ctx.globalAlpha = v; }, setTransform(a, b, c, d, e, f) { const m = mul(base, [a, b, c, d, e, f]); ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); }, drawImage(...a) { ctx.drawImage(...a); } };
+      const C2 = dprCtx(ctx, DPR, -rect.x, -rect.y);
       const ms = Lp.momHeightPt && ui.momArtHeightPx ? Lp.momHeightPt / ui.momArtHeightPx : Lp.momScale;   // v0.9.8：家／過關＝媽媽 408 pt
       const s = (Lp.petMomRatio ? ms * Lp.petMomRatio : ui.petHeightPt && ui.petArtHeightPx ? ui.petHeightPt / ui.petArtHeightPx : Lp.petScale) * (o.petScaleK ? o.petScaleK() : 1), mx = xs(Lp.momX), mg = Lp.momGroundY;
       const handOver = fc.handOver && k >= 1, behind = fc.behindMom;
@@ -641,7 +651,7 @@
       const bb = META.xiaoji[name] || META.xiaoji[name + '_body'];
       const m = placeM({ cx, gy, dx: dx || 0 }, (bb[0] + bb[2]) / 2, bb[3], s);
       const b = box0();
-      const draw = (key, mm) => { grow(b, mm, META.xiaoji[key]); if (IM[key]) { ctx.save(); ctx.setTransform(...mm.map((v, i) => (i < 4 ? v * DPR : v * DPR))); ctx.drawImage(IM[key], 0, 0); ctx.restore(); } };
+      const draw = (key, mm) => { grow(b, mm, META.xiaoji[key]); if (IM[key]) { ctx.save(); ctx.setTransform(...mm); ctx.drawImage(IM[key], 0, 0); ctx.restore(); } };
       if (IM[name + '_body'] && IM[name + '_tail']) {
         const tr = (META.poses[name] || {}).tail_root || [0, 0];
         draw(name + '_tail', mul(m, rotAbout(tr[0], tr[1], tailDeg || 0)));
@@ -652,28 +662,30 @@
     function paint(t) {
       if (!st.ready) return;
       const ms = HP.momHeightPt / ui.momArtHeightPx, s = ms * HP.petMomRatio;
-      const ctxM = cvM.getContext('2d'); ctxM.setTransform(1, 0, 0, 1, 0, 0); ctxM.clearRect(0, 0, cvM.width, cvM.height);
+      const rawM = cvM.getContext('2d'); rawM.setTransform(1, 0, 0, 1, 0, 0); rawM.clearRect(0, 0, cvM.width, cvM.height);
+      const ctxM = dprCtx(rawM, DPR);
       const fullM = momFull(st.mom);
       if (fullM) {   // 媽媽 v4 整張姿勢（bento／cheer／point／wave／gift）：錨點同拆件待機
-        ctxM.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctxM.setTransform(1, 0, 0, 1, 0, 0);
         boxes.mom = drawMomImage(ctxM, fullM, o.momX, o.groundY, ms);
       } else {
-        ctxM.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctxM.setTransform(1, 0, 0, 1, 0, 0);
         const pose = (ui.momPoses || {})[st.mom] || { eyes: 'smile', mouth: 'smile', angles: {} };
         boxes.mom = drawMom(ctxM, { angles: pose.angles || {}, eyes: pose.eyes, mouth: pose.mouth, handR: pose.handR, handL: pose.handL }, o.momX, o.groundY, ms);
       }
-      const ctxP = cvP.getContext('2d'); ctxP.setTransform(1, 0, 0, 1, 0, 0); ctxP.clearRect(0, 0, cvP.width, cvP.height);
+      const rawP = cvP.getContext('2d'); rawP.setTransform(1, 0, 0, 1, 0, 0); rawP.clearRect(0, 0, cvP.width, cvP.height);
+      const ctxP = dprCtx(rawP, DPR);
       const pn = st.pose && imgPose(st.pose);
       if (pn) {
         boxes.pet = drawImgPose(ctxP, pn, o.petX, o.groundY, s, st.shakeDx, st.tailDeg);
         if (st.pose === 'shake' && IM.pose_shake_water_drops) {
           const w = SP.dropsWidthPt || 300, k = w / 512, cy = SP.dropsCenterY || 700;
           const bob = reduce() ? 0 : 4 * Math.sin((t || 0) * TAU / 1.6);
-          ctxP.setTransform(DPR * k, 0, 0, DPR * k, DPR * (o.petX - 256 * k), DPR * (cy + bob - 256 * k));
+          ctxP.setTransform(k, 0, 0, k, o.petX - 256 * k, cy + bob - 256 * k);
           ctxP.drawImage(IM.pose_shake_water_drops, 0, 0);
         }
       } else {
-        ctxP.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctxP.setTransform(1, 0, 0, 1, 0, 0);
         const e = { tailHz: 0, tailAmp: 0, eye: 'open', mouth: 'closed' };
         const d = { kind: 'rig', P: rigPose(st.pet, 0, e), cx: o.petX, gy: o.groundY, flip: st.pet === 'side_happy' ? -1 : 1 };
         boxes.pet = drawPet(ctxP, d, s, ui);
@@ -739,7 +751,8 @@
     Object.assign(cv.style, { left: (o.x - PAD) + 'px', top: (o.y - PAD) + 'px', width: W + 'px', height: H + 'px', pointerEvents: 'none' });
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     o.parent.appendChild(cv);
-    const ctx = cv.getContext('2d');
+    const raw = cv.getContext('2d');
+    const ctx = dprCtx(raw, DPR);
     const momPose = (k) => ((ui.momPoses || {})[k]) || { eyes: 'smile', mouth: 'smile', angles: {} };
     const petDesc = (k) => {
       if (k === 'sleepy') return { kind: 'img', name: 'pose_sleepy' };
@@ -756,12 +769,12 @@
       const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
       const s = Math.min(o.w / bw, o.h / bh) * 0.98;
       const tx = PAD + o.w / 2 - (b.x0 + b.x1) / 2 * s, ty = PAD + o.h - b.y1 * s;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-      // drawMom／drawPet 內部用 setTransform 直接指定矩陣（不疊乘），所以縮放與位移直接放進角色的位置與比例
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      raw.setTransform(1, 0, 0, 1, 0, 0); raw.clearRect(0, 0, cv.width, cv.height);
+      // drawMom／drawPet 內部用 setTransform 直接指定矩陣（不疊乘），所以縮放與位移直接放進角色的位置與比例；
+      // 代理 context 會把 DPR 乘進每一次 setTransform（iPad Retina 修正）
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (o.who === 'mom') { const fn = momFull(o.kind); if (fn) drawMomImage(ctx, fn, tx, ty, s); else { const mp = momPose(o.kind); drawMom(ctx, { angles: mp.angles || {}, eyes: mp.eyes, mouth: mp.mouth, handR: mp.handR, handL: mp.handL }, tx, ty, s); } }
       else drawPet(ctx, Object.assign(petDesc(o.kind), { cx: tx, gy: ty }), s, ui);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
       cv.dataset.ready = '1';
     };
     preload().then(() => { if (cv.isConnected) paint(); });
