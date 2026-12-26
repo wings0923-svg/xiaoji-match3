@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>小吉的家｜三消畫面原型</title>
 <style>
+  /* v0.9.10 handoff §18.3：iPad 瀏覽器頂端網址列／safe-area。--sat 讀 env(safe-area-inset-top)，game.js fit() 在上方留白 */
+  :root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
   html, body { margin: 0; height: 100%; background: #FFF8E7; overflow: hidden; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #viewport { position: fixed; inset: 0; background: #FFF8E7; }
@@ -33,9 +35,12 @@
     background: #FFF8E7; border: 4px solid #2A2118; border-radius: 22px; }
   .card { position: absolute; background: #fff; border: 4px solid #2A2118; border-radius: 24px; }
   .card.affection-plate { pointer-events: none; cursor: default; user-select: none; }
-  .caption { position: absolute; left: 488px; top: 892px; width: 830px; height: 100px; background: #fff;
-    border: 5px solid #2A2118; border-radius: 24px; display: flex; align-items: center; justify-content: center;
+  /* v0.9.10（handoff §18.1、§14Q.1）：有框＝可點、無框＝純提示。純提示條改無框暖白半透明底 #FFF9EE 0.94、圓角 28、不接受點擊 */
+  .caption { position: absolute; left: 488px; top: 892px; width: 830px; height: 100px; background: rgba(255, 249, 238, 0.94);
+    border: none; border-radius: 28px; display: flex; align-items: center; justify-content: center; pointer-events: none;
     font-size: 44px; transition: opacity .3s; z-index: 60; }
+  .caption .btn { pointer-events: auto; }   /* 資訊型提示右側「知道了」仍是有框按鈕，可點 */
+  .hint-plain { background: rgba(255, 249, 238, 0.94) !important; border: none !important; border-radius: 28px !important; pointer-events: none; }
   .caption .txt { flex: 1; text-align: center; padding: 0 12px; white-space: nowrap; }
   .caption.hidden { opacity: 0; pointer-events: none; }
   .dim { position: absolute; inset: 0; background: rgba(42,33,24,.58); }

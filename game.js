@@ -148,13 +148,23 @@ const tileSrc = (ch) => skinPath(SK.tiles[C.tiles[ch].tile]);
 
 // ---------------- 畫布縮放（1366×1024 等比置中） ----------------
 let SCALE = 1;
+// v0.9.10 handoff §18.3：iPad Safari 頂端網址列（浮動條）微壓到「回家」與標題 → 整個舞台往下移，上方留白。
+// 留白＝max(最少 32 CSS px, env(safe-area-inset-top))；舞台等比縮小塞進剩下的高度，內部座標不變（劇情對話框與人物相對位置不變）。
+const TOP_BREATH_PX = 32;
+const cssPx = (name) => { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return isFinite(v) ? v : 0; };
 function fit() {
   const w = window.innerWidth, h = window.innerHeight;
-  SCALE = Math.min(w / C.canvas.width, h / C.canvas.height);
-  const ox = (w - C.canvas.width * SCALE) / 2, oy = (h - C.canvas.height * SCALE) / 2;
+  const topInset = Math.max(TOP_BREATH_PX, cssPx('--sat')), botInset = cssPx('--sab');
+  const availH = Math.max(1, h - topInset - botInset);
+  SCALE = Math.min(w / C.canvas.width, availH / C.canvas.height);
+  const ox = (w - C.canvas.width * SCALE) / 2, oy = topInset + (availH - C.canvas.height * SCALE) / 2;
   stage.style.transform = `translate(${ox}px, ${oy}px) scale(${SCALE})`;
+  stage.dataset.topInset = String(topInset);
 }
-window.addEventListener('resize', fit); fit();
+window.addEventListener('resize', fit);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+window.addEventListener('orientationchange', () => setTimeout(fit, 300));
+fit();
 function toStage(ev) { const r = stage.getBoundingClientRect(); return { x: (ev.clientX - r.left) / SCALE, y: (ev.clientY - r.top) / SCALE }; }
 
 // ---------------- DOM 小工具 ----------------
@@ -304,6 +314,18 @@ function bgLiving(parent) {
   const im = imgEl(src, 0, 0, 1366, 1152, { objectFit: 'fill' }); im.dataset.name = 'bg-living'; parent.appendChild(im);
   return true;
 }
+// v0.9.10 溫暖客廳 v2（handoff §18.4、flow §14Q.4）：
+//   AR-69 桃粉狗窩 (596,646,150,160)：常駐，家、房間客廳；在角色之前加入（角色疊在上面）。
+//   AR-70 木桌邊緣 (1120,946,246,78)：前景常駐，家、過關、劇情格；房間頁不放（右側是衣櫃）。z 40：在角色之上、字幕（60）與按鈕之下。
+//   AR-68 v2 右牆已畫好窗戶，所以客廳不再疊 AR-02 白天窗（避免雙重窗戶）。
+function livingDogHouse(parent) {
+  const src = v099Src('pinkDogHouse'); if (!src) return;
+  const im = imgEl(src, 596, 646, 150, 160); im.dataset.name = 'living-dog-house'; parent.appendChild(im);
+}
+function livingTableEdge(parent) {
+  const src = v099Src('tableEdge'); if (!src) return;
+  const im = imgEl(src, 1120, 946, 246, 78, { zIndex: 40 }); im.dataset.name = 'living-table-edge'; parent.appendChild(im);
+}
 function bgRoom(parent, opt) {
   opt = opt || {};
   if (opt.living && bgLiving(parent)) return;
@@ -353,7 +375,7 @@ function showHome(opts) {
   catchUpFeatures();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
   bgRoom(root, { living: true, floorY: 640 });
-  root.appendChild(imgEl(v099Src('windowDay') || skinPath(SK.scene.window), 760, 100, 300, 150));   // v0.9.9 AR-02 白天窗戶：家 (760,100) 300×150
+  livingDogHouse(root);   // v0.9.10 AR-69（AR-02 白天窗拿掉：AR-68 v2 已畫窗戶）
   // 位置標籤（非按鈕）
   const lab = el('div', { cls: 'label', style: box(24, 24, 300, 88, { fontSize: '40px' }) }, [el('img', { src: icon('home'), style: { width: '56px', height: '56px' } }), el('span', { text: U('labels.homeHere') })]);
   root.appendChild(lab);
@@ -361,7 +383,7 @@ function showHome(opts) {
   // 感情卡
   const aff = affectionCard(24, 146, 440, S.affection); root.appendChild(aff);
   // 媽媽與小吉
-  if (S.furniture.includes('rug')) {   // v0.9.9 AR-26 小地毯：家 (150,794) 420×90，底邊 884
+  if (S.furniture.includes('rug') && !v099Src('bgLiving')) {   // v0.9.9 AR-26 小地毯：家 (150,794) 420×90，底邊 884；v0.9.10 AR-68 v2 已畫地毯，不再疊舊地毯
     const rug = imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 150, 794, 420, 90); rug.dataset.name = 'home-rug'; root.appendChild(rug);
   }
   // v0.7.17：家裡是完整版（跑、跳、轉圈＋媽媽互動、小步走），媽媽全身 408 pt、小吉 176 pt
@@ -373,6 +395,7 @@ function showHome(opts) {
     const z = petAfterLevel; petAfterLevel = null;
     if (z) { const t = setTimeout(() => { if (z.stamina === 'high') homeStage.force('full'); else if (z.mood === 'high') homeStage.force('bringToy', { noCount: true }); }, 900); screenCleanup.push(() => clearTimeout(t)); }
   }
+  livingTableEdge(root);   // v0.9.10 AR-70 前景
   // 摸頭熱區（小吉身上；小吉跑開時也還是回到這裡）
   const patHit = el('div', { cls: 'abs', style: box(HP.petX - 110, 600, 220, HP.groundY - 600, { cursor: 'pointer' }) });
   patHit.dataset.name = 'pat-hit';
@@ -677,7 +700,7 @@ function storyBackground(root, kind) {
     root.appendChild(imgEl(skinPath(SK.scene.sun), 120, 40, 170, 170));
   } else {
     bgRoom(root, { living: true, floorY: C.story.floorY });   // UIUX v0.9.8a §15：劇情格和家共用 AR-01，地平線 y=640（原 700）
-    if (S.furniture.includes('rug')) { const rug = imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 760, 800, 320, 69); rug.dataset.name = 'story-rug'; root.appendChild(rug); }   // wf10a／b：室內只畫地板線，不畫窗
+    if (S.furniture.includes('rug') && !v099Src('bgLiving')) { const rug = imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 760, 800, 320, 69); rug.dataset.name = 'story-rug'; root.appendChild(rug); }   // v0.9.10 AR-68 v2 已畫地毯，不再疊   // wf10a／b：室內只畫地板線，不畫窗
   }
 }
 // 劇情過場（UIUX v0.6 §13、wf10a/b）：對話卡在上、角色在下；點任何地方前進；跳過要先確認
@@ -694,6 +717,7 @@ function playStory(lines, opt, done) {
   // UIUX v0.9.8／v0.9.8a：劇情格換真圖——媽媽 mom_smile 408 pt、小吉 front_idle（真實比例 0.53），外框中心 x=340／900，腳底 y=920（wf10a–d）
   const chars = storyChars(root);
   const mama = chars.mama, pet = chars.pet;
+  if (!['park', 'street'].includes(opt.scene || 'home')) livingTableEdge(root);   // v0.9.10 AR-70 前景（只在客廳劇情格）
   const card = el('div', { cls: 'card', style: box(183, 200, 1000, 240, { borderWidth: '5px', borderRadius: '28px', boxSizing: 'border-box' }) }); root.appendChild(card);
   const tag = el('div', { cls: 'abs', style: box(35, 15, 160, 56, { background: COL.primary, color: '#fff', borderRadius: '14px', border: '3px solid #2A2118', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '32px', fontWeight: 'bold', boxSizing: 'border-box' }) });
   card.appendChild(tag);
@@ -2218,7 +2242,7 @@ function introPopup(onStart, opt) {
   // wf02c：動作型（U06a 等）＝S2 內的動作字條 383,628,600×64（40 pt）＋手指 (990,748) 指「帶什麼出門？」
   const capEl = el('div', { cls: 'caption hidden', id: 's2-caption', style: { top: '22px', left: '488px', height: '90px', zIndex: 3 } });
   pop.appendChild(capEl);
-  const actEl = el('div', { cls: 'abs hidden', id: 's2-action', style: box(383 - 189, 628 - 122, 600, 64, { background: '#fff', border: '4px solid #2A2118', borderRadius: '18px', fontSize: '40px', fontWeight: 'bold', textAlign: 'center', lineHeight: '56px', whiteSpace: 'nowrap', boxSizing: 'border-box' }) });
+  const actEl = el('div', { cls: 'abs hidden hint-plain', id: 's2-action', style: box(383 - 189, 628 - 122, 600, 64, { background: '#fff', border: '4px solid #2A2118', borderRadius: '18px', fontSize: '40px', fontWeight: 'bold', textAlign: 'center', lineHeight: '56px', whiteSpace: 'nowrap', boxSizing: 'border-box' }) });
   actEl.style.display = 'none'; p.appendChild(actEl);
   const s2Cap = { kind: null, timer: null,
     show(text, kind) {
@@ -2291,7 +2315,7 @@ function preSelect(pop, s2, onStart) {
         // UIUX v0.9 wf14d：U06c 字條 283,390,800×84（44 pt）＋手指 (1100,262) 指便當卡（第一張）
         if (s2bTip && s2bTip.f && s2bTip.f.item === id && !sel.length) {
           const f = makeFinger(lay, 1100, 262 + i * 152); f.dataset.name = 'finger-s2b';
-          lay.appendChild(el('div', { cls: 'abs', id: 's2b-tip', text: tipText(s2bTip.id), style: box(283, 390 + (items.length > 1 ? 304 : 0), 800, 84, { background: '#fff', border: '5px solid #2A2118', borderRadius: '24px', fontSize: '44px', fontWeight: 'bold', textAlign: 'center', lineHeight: '74px', boxSizing: 'border-box', zIndex: 5 }) }));
+          lay.appendChild(el('div', { cls: 'abs hint-plain', id: 's2b-tip', text: tipText(s2bTip.id), style: box(283, 390 + (items.length > 1 ? 304 : 0), 800, 84, { background: '#fff', border: '5px solid #2A2118', borderRadius: '24px', fontSize: '44px', fontWeight: 'bold', textAlign: 'center', lineHeight: '74px', boxSizing: 'border-box', zIndex: 5 }) }));
         }
       });
       if (pages > 1) {
@@ -2511,6 +2535,7 @@ function rewardScreen(idx, rw) {
     const z = petAfterLevel || {};
     const t = setTimeout(() => rs.oneShot([z.stamina === 'high' ? 'rewardBurst' : z.mood === 'high' ? 'bringToy' : 'smallJump']), 600); screenCleanup.push(() => clearTimeout(t));
   }
+  livingTableEdge(root);   // v0.9.10 AR-70 前景
   const pet = { set src(v) { if (rs && /eat|excited/.test(v)) rs.happy(0.8, 'eat'); } };   // 給零食時小吉開心一下
   Caption.attach(root);
   const hasItems = rw.items.snack + rw.items.feed + rw.items.toy > 0;
@@ -2520,9 +2545,9 @@ function rewardScreen(idx, rw) {
     ['snack', 'feed', 'toy'].forEach((k) => (S.cabinet[k] += rw.items[k])); save(); afterGive(false);
   } });
   root.appendChild(give); root.appendChild(later);
-  Caption.show(U('reward.title'), 'line');
+  // v0.9.10（handoff §18.2）：過關領獎頁 wf05a 不放底下提示條（原本先顯示 reward.title、3 秒後換 reward.hintGive「按『全部給小吉』」）；標題「完成了，真好！」仍在上方
   let fing = null;
-  const t1 = setTimeout(() => Caption.show(U('reward.hintGive'), 'action'), 3000);
+  const t1 = null;   // 原本 3 秒後換成提示條的計時器，已不需要（下面 clearTimeout 照舊）
   const t2 = setTimeout(() => { fing = makeFinger(root, 1020, 658); }, 1500);
   screenCleanup.push(() => { clearTimeout(t1); clearTimeout(t2); });
 
@@ -2565,10 +2590,12 @@ function rewardScreen(idx, rw) {
     const rs2 = window.PetStage ? PetStage.create({ parent: r2, rect: { x: 0, y: 360, w: 680, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
       itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
     if (rs2) { HOME_STAGE = rs2; screenCleanup.push(() => { rs2.destroy(); if (HOME_STAGE === rs2) HOME_STAGE = null; }); if (gave) { const t = setTimeout(() => rs2.happy(1.2, 'happy'), 300); screenCleanup.push(() => clearTimeout(t)); } }
+    livingTableEdge(r2);   // v0.9.10 AR-70 前景
     const last = idx >= LEVELS.length - 1;
     r2.appendChild(button(last ? U('labels.backHome') : U('reward.next'), { kind: 'primary', x: 720, y: 330, w: 600, h: 170, font: 72, name: 'next-level', onTap: () => (last ? showHome() : startLevel(idx + 1)) }));
     if (!last) r2.appendChild(button(U('labels.backHome'), { x: 800, y: 540, w: 440, h: 100, font: 36, name: 'go-home', onTap: () => showHome() }));
-    Caption.attach(r2); Caption.show(last ? U('reward.allDone') : U('reward.hintNext'), 'line');
+    // v0.9.10（handoff §18.2）：給完之後 wf05b 拿掉「按下一關繼續」（reward.hintNext）；最後一關的 reward.allDone 不在清單內，保留
+    Caption.attach(r2); if (last) Caption.show(U('reward.allDone'), 'line');
   }
 }
 // S11 感情升級（wf11、UIUX v0.7 §14.2／§14.3）
@@ -2766,10 +2793,10 @@ function showRoomGift(id, tip, notes) {
   screen = 'room'; clearStage();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
   bgRoom(root, { living: true, floorY: 640 });
-  root.appendChild(imgEl(v099Src('windowDay') || skinPath(SK.scene.window), 590, 135, 250, 125));   // v0.9.9 AR-02：房間 (590,135) 250×125
+  livingDogHouse(root);   // v0.9.10 AR-69（AR-02 白天窗拿掉：AR-68 v2 已畫窗戶）
   root.appendChild(homeButton(() => showHome({ noDialog: true })));
   root.appendChild(el('div', { cls: 'abs', text: U('labels.room'), style: box(383, 22, 600, 76, { fontSize: '64px', fontWeight: 'bold', textAlign: 'center' }) }));
-  if (S.furniture.includes('rug')) { root.appendChild(imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 150, 794, 420, 90)); }   // v0.9.9 AR-26（原本是寫著名字的褐色色塊）
+  if (S.furniture.includes('rug') && !v099Src('bgLiving')) { root.appendChild(imgEl(v099Src('rug') || skinPath(SK.furniture.rug), 150, 794, 420, 90)); }   // v0.9.9 AR-26；v0.9.10 AR-68 v2 已畫地毯，不再疊
   const src = artSrc(id);
   if (src) root.appendChild(imgEl(src, 560, 690, 360, 360));
   root.appendChild(petEl('sleep', 640, 600, 240));
@@ -2849,12 +2876,13 @@ function showRoom(opt) {
       return;
     }
     if (!v099Src('bgLiving')) world.appendChild(el('div', { cls: 'abs', style: box(0, 640, 1366, 384, { background: COL.floor, borderTop: '6px solid #D8C391' }) }));
-    if (v099Src('windowDay')) { const wd = imgEl(v099Src('windowDay'), 590, 135, 250, 125); wd.dataset.name = 'room-window'; world.appendChild(wd); }   // v0.9.9 AR-02 房間 (590,135) 250×125
+    if (v099Src('bgLiving')) livingDogHouse(world);   // v0.9.10 AR-69；AR-02 白天窗拿掉（AR-68 v2 已畫窗戶）
+    else if (v099Src('windowDay')) { const wd = imgEl(v099Src('windowDay'), 590, 135, 250, 125); wd.dataset.name = 'room-window'; world.appendChild(wd); }
     else {
       world.appendChild(el('div', { cls: 'abs', style: box(590, 130, 250, 130, { background: '#CFE8F7', border: '4px solid #2A2118', borderRadius: '12px', boxSizing: 'border-box' }) }));
       world.appendChild(el('div', { cls: 'abs', style: box(713, 130, 4, 130, { background: '#2A2118' }) }));
     }
-    if (own.living.includes('rug')) {
+    if (own.living.includes('rug') && !v099Src('bgLiving')) {   // v0.9.10 AR-68 v2 已畫地毯，不再疊舊地毯與名牌
       if (v099Src('rug')) { const rg = imgEl(v099Src('rug'), 60, 807, 360, 77); rg.dataset.name = 'room-rug'; world.appendChild(rg); }   // v0.9.9 AR-26 房間 (60,807) 360×77，底邊 884
       else world.appendChild(el('div', { cls: 'abs', style: box(60, 846, 360, 34, { background: '#C9A96B', borderRadius: '18px' }) }));
       world.appendChild(textEl(catalogName('rug'), 60, 888, 360, 28, { fontWeight: 'bold' }));   // 名稱在地毯下方，基線約 y=910
@@ -2962,7 +2990,7 @@ function showRoom(opt) {
     mask.dataset.name = 'yard-mask';
     mask.innerHTML = '<svg width="1366" height="1024" viewBox="0 0 1366 1024"><path d="M0 0H1366V1024H0Z M280 124H460A20 20 0 0 1 480 144V192A20 20 0 0 1 460 212H280A20 20 0 0 1 260 192V144A20 20 0 0 1 280 124Z" fill="rgba(42,33,24,.62)" fill-rule="evenodd"/></svg>';
     const frame = el('div', { cls: 'abs', style: box(252, 116, 236, 104, { border: '6px solid #1F3FA8', outline: '10px solid #fff', borderRadius: '26px', zIndex: 56, pointerEvents: 'none', boxSizing: 'border-box' }) });
-    const cap = el('div', { cls: 'abs', text: U('tutorial.yardOpen'), style: box(24, 892, 880, 100, { background: '#fff', border: '4px solid #2A2118', borderRadius: '22px', boxSizing: 'border-box', fontSize: '44px', fontWeight: 'bold', textAlign: 'center', lineHeight: '92px', zIndex: 57 }) });
+    const cap = el('div', { cls: 'abs hint-plain', text: U('tutorial.yardOpen'), style: box(24, 892, 880, 100, { background: '#fff', border: '4px solid #2A2118', borderRadius: '22px', boxSizing: 'border-box', fontSize: '44px', fontWeight: 'bold', textAlign: 'center', lineHeight: '92px', zIndex: 57 }) });
     cap.dataset.name = 'yard-caption';
     root.appendChild(mask); root.appendChild(frame); root.appendChild(cap);
     const f = makeFinger(root, 440, 262); f.dataset.name = 'finger-yard';
@@ -3094,7 +3122,7 @@ function showShop(tab, page) {
     const msg = el('div', { cls: 'abs', text: '', id: 'buy-msg', style: box(40, 152, 820, 34, { fontSize: '28px', textAlign: 'center', color: '#7A3B14', fontWeight: 'bold' }) }); q.appendChild(msg);
     const ct = tipsFor('confirm')[0];
     if (ct) {
-      sub.appendChild(el('div', { cls: 'abs', id: 'buy-tip', text: tipText(ct.id), style: box(383, 18, 600, 72, { background: '#fff', border: '5px solid #2A2118', borderRadius: '22px', fontSize: '44px', fontWeight: 'bold', textAlign: 'center', lineHeight: '62px', boxSizing: 'border-box', whiteSpace: 'nowrap' }) }));
+      sub.appendChild(el('div', { cls: 'abs hint-plain', id: 'buy-tip', text: tipText(ct.id), style: box(383, 18, 600, 72, { background: '#fff', border: '5px solid #2A2118', borderRadius: '22px', fontSize: '44px', fontWeight: 'bold', textAlign: 'center', lineHeight: '62px', boxSizing: 'border-box', whiteSpace: 'nowrap' }) }));
       markTip(ct.id);
     }
     q.appendChild(button(U('shop.buyConfirmPrimary') === 'buyConfirmNo' ? U('shop.buyConfirmNo') : U('shop.buyConfirmPrimary'), { kind: 'primary', x: 54, y: 190, w: 780, h: 140, font: 64, name: 'buy-no', onTap: close }));

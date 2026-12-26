@@ -241,7 +241,7 @@
     const bub = document.createElement('div'); bub.className = 'abs'; bub.dataset.name = 'pet-hint-bubble';
     const BS = ui.bubble.scale, BW = 64 * BS, BH = 78 * BS;
     Object.assign(bub.style, { left: '0px', top: '0px', width: BW + 'px', height: BH + 'px', opacity: '0', pointerEvents: 'none', transition: 'opacity ' + ui.bubble.fadeSec + 's linear', zIndex: 20 });
-    const bimg = document.createElement('img'); bimg.src = ART + 'ui_hint_bubble/hint_bubble@3x.png'; bimg.onerror = () => { bimg.onerror = null; bimg.src = 'art/ui_hint_bubble/hint_bubble@3x.png'; }; Object.assign(bimg.style, { position: 'absolute', left: '0', top: '0', width: BW + 'px', height: BH + 'px' }); bub.appendChild(bimg);
+    const bimg = document.createElement('img'); bimg.src = ART + 'ui_hint_bubble/hint_bubble@3x.png'; bimg.onerror = () => { bimg.onerror = null; bimg.src = '../art/ui_hint_bubble/hint_bubble@3x.png'; }; Object.assign(bimg.style, { position: 'absolute', left: '0', top: '0', width: BW + 'px', height: BH + 'px' }); bub.appendChild(bimg);
     const icons = {};
     ['stamina', 'mood'].forEach((k) => { const im = document.createElement('img'); im.src = o.itemSrc(ui.bubble.icon[k]); im.dataset.icon = k; const c = ui.bubble.circleCenter, sz = ui.bubble.iconPt; Object.assign(im.style, { position: 'absolute', left: (c[0] * BS - sz / 2) + 'px', top: (c[1] * BS - sz / 2) + 'px', width: sz + 'px', height: sz + 'px', opacity: '0', transition: 'opacity ' + ui.bubble.fadeSec + 's linear' }); bub.appendChild(im); icons[k] = im; });
     (o.bubbleParent || o.parent).appendChild(bub);

@@ -22,8 +22,9 @@ window.SKINS.lineart = {
   // 方塊底色（格子內極淡色，可省略）；顯示尺寸建議見 README
   tileCellTint: { mini_puffs: '#FFF7F4', feed_leaf: '#F5FBF6', bone_heart_plush: '#FFFCEF', squeaky_ball: '#F4F7FE', towel: '#F7F3FC' },
   // v0.7.17（美術 art/shop_items）：涼涼毛巾／能量骨改水彩 PNG；原型依顯示尺寸挑最接近 2 倍的那張（game.js shopSrc）
+  // v0.9.10（handoff §18.4）：bgLiving 改指向 AR-68 客廳背景 v2；bgLivingV1 保留舊 AR-01。AR-69 桃粉狗窩、AR-70 木桌邊緣為常駐獨立層。
   // v0.9.9（UIUX §14P／handoff §17）：雪月交付的 P0 真圖＋AR-64，從 art/ 原檔複製到 skins/lineart/v099/（原型資料夾內，GitHub Pages 只打包 prototype/ 也不會 404）
-  v099: { bgLiving: 'v099/bg_living_room.png', windowDay: 'v099/window_day.png', skyNight: 'v099/sky_night_window.png', moon: 'v099/sky_night_moon.png',
+  v099: { bgLiving: 'v099/bg_living_room_v2.png', bgLivingV1: 'v099/bg_living_room.png', pinkDogHouse: 'v099/room_pink_dog_house.png', tableEdge: 'v099/room_table_edge.png', windowDay: 'v099/window_day.png', skyNight: 'v099/sky_night_window.png', moon: 'v099/sky_night_moon.png',
           skyDawn: 'v099/sky_dawn_f3a.png', skySunrise: 'v099/sky_sunrise_f3b.png', sun: 'v099/sky_sunrise_sun.png',
           rug: 'v099/room_rug.png', waterBowl: 'v099/room_water_bowl.png', windowPlant: 'v099/room_window_plant.png', toyBasket: 'v099/room_wood_toy_basket.png' },
 };

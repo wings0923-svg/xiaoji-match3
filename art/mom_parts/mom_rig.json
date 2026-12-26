@@ -1,0 +1,146 @@
+{
+ "pivots": {
+  "mom_head": [
+   502,
+   200
+  ],
+  "mom_hair": [
+   502,
+   200
+  ],
+  "mom_eyes_open": [
+   502,
+   200
+  ],
+  "mom_eyes_smile": [
+   502,
+   200
+  ],
+  "mom_eyes_blink": [
+   502,
+   200
+  ],
+  "mom_mouth_smile": [
+   502,
+   200
+  ],
+  "mom_mouth_laugh": [
+   502,
+   200
+  ],
+  "mom_mouth_talk": [
+   502,
+   200
+  ],
+  "mom_torso": [
+   502,
+   535
+  ],
+  "mom_arm_L_upper": [
+   408,
+   258
+  ],
+  "mom_arm_L_fore": [
+   386,
+   385
+  ],
+  "mom_arm_R_upper": [
+   594,
+   258
+  ],
+  "mom_arm_R_fore": [
+   616,
+   385
+  ],
+  "mom_hand_L_relaxed": [
+   376,
+   502
+  ],
+  "mom_hand_R_relaxed": [
+   624,
+   502
+  ],
+  "mom_hand_R_point": [
+   624,
+   502
+  ],
+  "mom_hand_L_point": [
+   376,
+   502
+  ],
+  "mom_hand_L_open": [
+   376,
+   502
+  ],
+  "mom_hand_R_open": [
+   624,
+   502
+  ],
+  "mom_hand_L_thumb": [
+   376,
+   502
+  ],
+  "mom_hand_R_thumb": [
+   624,
+   502
+  ],
+  "mom_lower_body": [
+   502,
+   995
+  ],
+  "mom_shadow": [
+   502,
+   1003
+  ]
+ },
+ "parent": {
+  "mom_head": "mom_torso",
+  "mom_hair": "mom_head",
+  "mom_eyes_open": "mom_head",
+  "mom_eyes_smile": "mom_head",
+  "mom_eyes_blink": "mom_head",
+  "mom_mouth_smile": "mom_head",
+  "mom_mouth_laugh": "mom_head",
+  "mom_mouth_talk": "mom_head",
+  "mom_torso": "mom_lower_body",
+  "mom_arm_L_upper": "mom_torso",
+  "mom_arm_L_fore": "mom_arm_L_upper",
+  "mom_arm_R_upper": "mom_torso",
+  "mom_arm_R_fore": "mom_arm_R_upper",
+  "mom_hand_L_relaxed": "mom_arm_L_fore",
+  "mom_hand_R_relaxed": "mom_arm_R_fore",
+  "mom_hand_R_point": "mom_arm_R_fore",
+  "mom_hand_L_point": "mom_arm_L_fore",
+  "mom_hand_L_open": "mom_arm_L_fore",
+  "mom_hand_R_open": "mom_arm_R_fore",
+  "mom_hand_L_thumb": "mom_arm_L_fore",
+  "mom_hand_R_thumb": "mom_arm_R_fore",
+  "mom_lower_body": null,
+  "mom_shadow": null
+ },
+ "order": [
+  "mom_shadow",
+  "mom_lower_body",
+  "mom_hand_L_relaxed",
+  "mom_hand_L_thumb",
+  "mom_hand_L_point",
+  "mom_hand_L_open",
+  "mom_arm_L_fore",
+  "mom_arm_L_upper",
+  "mom_hand_R_relaxed",
+  "mom_hand_R_thumb",
+  "mom_hand_R_point",
+  "mom_hand_R_open",
+  "mom_arm_R_fore",
+  "mom_arm_R_upper",
+  "mom_torso",
+  "mom_head",
+  "mom_eyes_open",
+  "mom_eyes_smile",
+  "mom_eyes_blink",
+  "mom_mouth_smile",
+  "mom_mouth_laugh",
+  "mom_mouth_talk",
+  "mom_hair"
+ ]
+}
