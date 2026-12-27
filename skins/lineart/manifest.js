@@ -8,7 +8,7 @@ window.SKINS.lineart = {
     pet: { happy: 'pet_happy.svg', excited: 'pet_excited.svg', shy: 'pet_shy.svg', sleepy: 'pet_sleepy.svg', sleep: 'pet_sleep.svg', eat: 'pet_eat.svg' },
     player: { idle: 'player_idle.svg', cheer: 'player_cheer.svg' },
   },
-  tiles: { mini_puffs: 'tile_mini_puffs.png', feed_leaf: 'tile_feed_leaf.png', bone_heart_plush: 'tile_bone_heart_plush.png', squeaky_ball: 'tile_squeaky_ball.png', towel: 'tile_towel.png' },   // v0.7.15 吉吉的方塊（240×240 透明 PNG）
+  tiles: { mini_puffs: 'tile_mini_puffs.png', feed_leaf: 'tile_feed_leaf.png', bone_heart_plush: 'tile_bone_heart_plush.png', squeaky_ball: 'tile_squeaky_ball.png', towel: 'tile_towel.png' },   // v0.7.15 小吉的方塊（240×240 透明 PNG）
   items: { snack: 'item_snack.png', feed: 'item_feed.png', toy: 'item_toy.png' },   // v0.9.6 新圖（240×240；補給彈窗 110 pt、連鎖 72 pt）
   overlays: { mapleLeaf: 'overlay_maple_leaf.png' },   // L14 楓葉蓋子（疊在方塊上、角標下）
   furniture: { rug: 'furniture_rug.svg' },
@@ -27,4 +27,23 @@ window.SKINS.lineart = {
   v099: { bgLiving: 'v099/bg_living_room_v2.png', bgLivingV1: 'v099/bg_living_room.png', pinkDogHouse: 'v099/room_pink_dog_house.png', tableEdge: 'v099/room_table_edge.png', windowDay: 'v099/window_day.png', skyNight: 'v099/sky_night_window.png', moon: 'v099/sky_night_moon.png',
           skyDawn: 'v099/sky_dawn_f3a.png', skySunrise: 'v099/sky_sunrise_f3b.png', sun: 'v099/sky_sunrise_sun.png',
           rug: 'v099/room_rug.png', waterBowl: 'v099/room_water_bowl.png', windowPlant: 'v099/room_window_plant.png', toyBasket: 'v099/room_wood_toy_basket.png' },
+  // 木耳核准的小吉正式逐格精靈表：單格 512×512，錨點 (256, 456)。原檔逐位元複製。
+  // scaleK：正面待機高度對齊原本正面坐姿（800 px）；trot stridePx＝美術示範 148 px/s（340/512）換回原格。
+  petSprites: {
+    cell: 512, anchor: [256, 456], scaleK: 800 / 385,
+    animations: {
+      idle_front_calm: { src: 'xiaoji_sprites/xiaoji_idle_front_calm_sheet.png', columns: 6, rows: 6, frames: 36, fps: 12, loop: true,
+        bbox: [[136,71,361,456],[134,71,361,456],[132,71,360,456],[131,71,360,456],[130,70,360,456],[130,70,360,456],[130,70,359,456],[130,70,359,456],[130,69,359,456],[131,69,359,456],[133,68,359,456],[135,68,358,456],[137,68,358,456],[139,67,358,456],[140,67,358,456],[140,67,359,456],[139,67,359,456],[138,67,359,456],[136,67,359,456],[134,67,359,456],[132,67,360,456],[131,67,360,456],[130,67,360,456],[130,67,361,456],[130,68,361,456],[130,68,361,456],[130,68,361,456],[131,69,362,456],[133,69,362,456],[135,70,362,456],[137,70,362,456],[139,70,362,456],[140,71,362,456],[140,71,362,456],[139,71,361,456],[138,71,361,456]] },
+      happy_hop: { src: 'xiaoji_sprites/xiaoji_happy_hop_sheet.png', columns: 4, rows: 2, frames: 8, fps: 8, loop: true,
+        bbox: [[150,156,373,457],[145,188,377,457],[171,87,370,425],[167,62,382,382],[145,155,379,408],[148,174,385,456],[146,177,377,457],[167,127,392,456]] },
+      trot: { src: 'xiaoji_sprites/xiaoji_trot_sheet.png', columns: 4, rows: 2, frames: 8, fps: 8, loop: true, stridePx: 148 * 512 / 340,
+        bbox: [[60,161,375,457],[62,154,379,457],[77,141,381,453],[35,136,401,443],[43,147,393,457],[77,135,378,457],[44,137,375,453],[43,145,393,443]] },
+      eat_treat: { src: 'xiaoji_sprites/xiaoji_eat_treat_sheet.png', columns: 4, rows: 2, frames: 8, fps: 8, loop: false,
+        bbox: [[86,154,446,457],[31,257,409,457],[23,253,397,457],[91,128,418,456],[89,116,415,457],[86,114,409,457],[92,111,405,456],[88,93,400,457]] },
+      pet_happy: { src: 'xiaoji_sprites/xiaoji_pet_happy_sheet.png', columns: 6, rows: 4, frames: 24, fps: 12, loop: true,
+        bbox: [[150,68,371,456],[149,68,370,456],[149,68,369,456],[149,68,368,456],[149,68,368,456],[149,67,368,456],[149,67,369,456],[150,66,369,456],[150,65,371,456],[150,64,373,456],[151,63,373,456],[151,63,372,456],[152,62,371,456],[152,62,371,456],[152,62,372,456],[152,62,373,456],[152,62,373,456],[152,63,374,456],[152,63,374,456],[152,64,374,456],[151,65,374,456],[151,66,373,456],[150,67,373,456],[150,67,372,456]] },
+      tired_rest: { src: 'xiaoji_sprites/xiaoji_tired_rest_sheet.png', columns: 6, rows: 4, frames: 24, fps: 12, loop: true,
+        bbox: [[44,235,468,456],[44,235,468,456],[44,235,468,456],[44,234,468,456],[44,234,468,456],[44,234,468,456],[43,234,468,456],[43,234,468,456],[43,234,468,456],[43,233,468,456],[43,233,468,456],[43,233,468,456],[44,233,468,456],[44,233,468,456],[44,233,468,456],[44,233,468,456],[44,233,468,456],[44,233,468,456],[44,233,468,456],[44,234,468,456],[44,234,468,456],[44,234,468,456],[44,234,468,456],[44,234,468,456]] },
+    },
+  },
 };

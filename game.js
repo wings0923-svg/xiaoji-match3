@@ -293,7 +293,7 @@ function stillWrap(who, kind, x, y, w, h, cls, fallbackSrc) {
   if (!(window.PetStage && PetStage.still)) return el('img', { cls: 'abs ' + (cls || ''), src: fallbackSrc, style: box(x, y, w, h, { objectFit: 'contain' }) });
   const wrap = el('div', { cls: 'abs ' + (cls || ''), style: box(x, y, w, h, { pointerEvents: 'none' }) });
   wrap.dataset.still = who;
-  const cv = PetStage.still({ parent: wrap, ui: C.petUi, who, kind, x: 0, y: 0, w, h });
+  const cv = PetStage.still({ parent: wrap, ui: C.petUi, who, kind, cls, x: 0, y: 0, w, h, reduce: reduceMotion, speed: () => C.anim.speed });
   // 舊寫法會改 img.src 換表情（小吉累了 F2 睡著、F3b 醒來）：容器提供同名的 src 屬性，改成換真圖姿勢
   Object.defineProperty(wrap, 'src', { set(v) { const m = /(?:pet|player)_([a-z]+)\.svg/.exec(String(v)); cv.setKind(m ? m[1] : String(v)); }, get() { return cv.dataset.kind; } });
   return wrap;
@@ -388,7 +388,7 @@ function showHome(opts) {
   }
   // v0.7.17：家裡是完整版（跑、跳、轉圈＋媽媽互動、小步走），媽媽全身 408 pt、小吉 176 pt
   const HP = C.petUi.layout.home;
-  const homeStage = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 740, h: 560 }, place: 'home', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+  const homeStage = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 780, h: 560 }, place: 'home', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
     itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
   if (homeStage) {
     HOME_STAGE = homeStage; screenCleanup.push(() => { homeStage.destroy(); if (HOME_STAGE === homeStage) HOME_STAGE = null; });
@@ -401,7 +401,7 @@ function showHome(opts) {
   patHit.dataset.name = 'pat-hit';
   patHit.addEventListener('pointerup', () => {
     noteActivity();
-    if (homeStage) homeStage.happy(1.2, 'pat');
+    if (homeStage) homeStage.happy(2, 'pat');
     floatHearts(root, HP.petX - 20, 690, 3);
     if (S.pat.day !== todayKey()) S.pat = { day: todayKey(), count: 0 };
     if (S.pat.count < ECON.patPerDay) { if (S.pat.count === 0) { S.coins += ECON.coins.earn.dailyFirstPat; }   // 不彈提示（currency.coins.display.onDailyFirstPat=false）；金幣數只在小店頂端顯示
@@ -1920,7 +1920,7 @@ function vitalReminders() {
       if (R.autoSnack) {
         const s = order.find((x) => R.carry[x] > 0);
         if (s) {
-          useSupply(R, s); flashPet('eat', 1500); renderLeft(); barsSync('snack');
+          useSupply(R, s); flashPet(s === 'toy' ? 'toy' : 'eat', 1500); renderLeft(); barsSync('snack');
           Caption.show(U('vital.autoUse.' + k, { item: itemName(s) }), 'remind');
           R.warned[k + '1'] = false;   // 補回來之後，下次再低還會再照顧
           return;
@@ -2394,7 +2394,7 @@ function snackPopup() {
     if (!kinds.length) p.appendChild(textEl(U('vital.snackEmpty'), 0, 200, 988, 40));
     kinds.forEach((k, i) => {
       const x = 494 - (kinds.length * 280 - 30) / 2 + i * 280;
-      const b = button('', { x, y: 120, w: 250, h: 270, onTap: () => { useSupply(R, k); close(); barsSync('snack'); flashPet('eat', 2000); floatHearts(V.root, L.leftCol.x + 316, 600, 2); renderLeft(); } });
+      const b = button('', { x, y: 120, w: 250, h: 270, onTap: () => { useSupply(R, k); close(); barsSync('snack'); flashPet(k === 'toy' ? 'toy' : 'eat', 2000); floatHearts(V.root, L.leftCol.x + 316, 600, 2); renderLeft(); } });
       b.style.flexDirection = 'column'; b.style.gap = '4px';
       b.appendChild(el('img', { src: itemSrc(k), style: { width: '110px', height: '110px' } }));
       b.appendChild(el('span', { text: itemName(k) + ' ×' + R.carry[k], style: { fontSize: '36px' } }));
@@ -2528,7 +2528,7 @@ function rewardScreen(idx, rw) {
   card.appendChild(coinRow);
   if (rw.growth.length) card.appendChild(textEl(rw.growth.map((g) => U('reward.' + g)).join('　'), 0, showCascLine ? 316 : 300, 692, 36, { color: '#0E5A32' }));
   // v0.7.17：過關頁也是完整版；慶祝之後依過關時的狀態做一次（體力滿＝跑小圈＋跳×1.5、心情滿＝帶玩具給媽媽＋摸頭、其他＝跳一下）
-  const rs = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 640, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+  const rs = window.PetStage ? PetStage.create({ parent: root, rect: { x: 0, y: 360, w: 780, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
     itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
   if (rs) {
     HOME_STAGE = rs; screenCleanup.push(() => { rs.destroy(); if (HOME_STAGE === rs) HOME_STAGE = null; });
@@ -2536,7 +2536,7 @@ function rewardScreen(idx, rw) {
     const t = setTimeout(() => rs.oneShot([z.stamina === 'high' ? 'rewardBurst' : z.mood === 'high' ? 'bringToy' : 'smallJump']), 600); screenCleanup.push(() => clearTimeout(t));
   }
   livingTableEdge(root);   // v0.9.10 AR-70 前景
-  const pet = { set src(v) { if (rs && /eat|excited/.test(v)) rs.happy(0.8, 'eat'); } };   // 給零食時小吉開心一下
+  const pet = { set src(v) { if (rs && /eat|excited/.test(v)) rs.happy(1, /excited/.test(v) ? 'toy' : 'eat'); } };   // 給零食／飼料：吃一次；給玩具：開心小跳
   Caption.attach(root);
   const hasItems = rw.items.snack + rw.items.feed + rw.items.toy > 0;
   if (!hasItems) { afterGive(false); return; }
@@ -2573,6 +2573,17 @@ function rewardScreen(idx, rw) {
       meter.update(S.affection); total.textContent = U('reward.affection', { n: gained });
       await wait(per * 0.3);
     }
+    // 最後一次吃東西要完整播完 8 格，再進入下一頁
+    if (rs && window.PetStage && PetStage.sprites && seq.length) {
+      const began = performance.now();
+      while (performance.now() - began < 1500) {
+        const d = rs.debug();
+        if (rs.state.dead || d.clip !== 'happy' || (d.sub !== 'eat' && d.sub !== 'toy')) break;
+        const elapsed = rs.state.clock - rs.state.curT0;
+        if (elapsed >= 1) break;
+        await wait(40);
+      }
+    }
     pet.src = petSrc('happy');
     afterGive(true, crossed);
   }
@@ -2587,7 +2598,7 @@ function rewardScreen(idx, rw) {
     r2.appendChild(homeButton(() => showHome()));
     r2.appendChild(textEl(gave ? U('reward.happy') : U('reward.later'), 560, 60, 760, 72));
     r2.appendChild(affectionCard(800, 190, 440, S.affection));
-    const rs2 = window.PetStage ? PetStage.create({ parent: r2, rect: { x: 0, y: 360, w: 680, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
+    const rs2 = window.PetStage ? PetStage.create({ parent: r2, rect: { x: 0, y: 360, w: 780, h: 560 }, place: 'reward', ui: C.petUi, tuning: () => D.tuning, reduce: reduceMotion, speed: () => C.anim.speed,
       itemSrc: (k) => itemSrc(k), lx: (x) => x, mirror: false, blocked: () => false }) : null;
     if (rs2) { HOME_STAGE = rs2; screenCleanup.push(() => { rs2.destroy(); if (HOME_STAGE === rs2) HOME_STAGE = null; }); if (gave) { const t = setTimeout(() => rs2.happy(1.2, 'happy'), 300); screenCleanup.push(() => clearTimeout(t)); } }
     livingTableEdge(r2);   // v0.9.10 AR-70 前景
@@ -2706,7 +2717,7 @@ function startTired(cause) {
   screenCleanup.push(clearTimers);
   const setCap = (t, a, night, stageId) => { cap.textContent = t; cap.dataset.frame = stageId || ''; act.textContent = a ? '（' + a + '）' : ''; act.style.color = night ? '#E8E4DC' : '#5A4C3C'; cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); };
   setCap(frameText('F1', cause), frameAction(F('F1'), cause), false, 'F1');
-  pet.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05,0.95)' }, { transform: 'scale(1)' }], { duration: 1000 });
+  if (!(window.PetStage && PetStage.sprites)) pet.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05,0.95)' }, { transform: 'scale(1)' }], { duration: 1000 });
   timers.push(setTimeout(() => {               // F2 夜晚睡著
     sky.style.background = COL.night; moon.style.transition = stars.style.transition = bed.style.transition = `opacity ${sec(1)}ms`;
     if (SKY) { SKY.night.style.opacity = 1; SKY.moon.style.opacity = 1; moon.style.opacity = 0; stars.style.opacity = 0; }

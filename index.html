@@ -57,6 +57,8 @@
   @keyframes jump { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-46px) } }
   .breathe { animation: breathe 2.4s ease-in-out infinite; }
   @keyframes breathe { 0%,100% { transform: scale(1) } 50% { transform: scale(1.03) } }
+  /* 逐格精靈表：不再疊加整張 CSS 位移或縮放，腳底維持原位 */
+  .sprite-char.bob, .sprite-char.jump, .sprite-char.breathe { animation: none; }
   #portrait { display: none; position: fixed; inset: 0; background: #FFF8E7; z-index: 999; color: #2A2118;
     font: 700 44px "PingFang TC","Noto Sans CJK TC",sans-serif; align-items: center; justify-content: center; text-align: center; }
   @media (orientation: portrait) and (max-width: 1100px) { #portrait { display: flex; } }

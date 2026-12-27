@@ -24,6 +24,38 @@
   const IM = {}, MISSING = [];
   const POSE_LAYERED = { pose_sit_pant: 1, pose_beg_stand: 1, pose_carry_toy: 1, pose_circle_back: 1, pose_turn_34front: 1, pose_lie_headup: 1 };   // v0.9.8：抬頭趴（尾巴繞 830,772）
   const SWAY = ['m2', 'm1', '0', 'p1', 'p2'];
+  // ---------- 正式逐格精靈表（skins/<skin>/manifest.js 的 petSprites） ----------
+  const SPR = ((window.SKINS || {})[(window.CONFIG && CONFIG.skin) || 'lineart'] || {}).petSprites || null;
+  const SA = (SPR && SPR.animations) || {};
+  const hasSprites = !!SPR && ['idle_front_calm','happy_hop','trot','eat_treat','pet_happy','tired_rest'].every((n) => !!SA[n]);
+  const sprDur = (n) => SA[n].frames / SA[n].fps;
+  function spriteFrame(n, t, mode) {
+    const a = SA[n], tt = Math.max(0, t || 0);
+    let i = Math.floor(tt * a.fps + 1e-7);
+    if (mode === 'loop' || (mode == null && a.loop)) return i % a.frames;
+    return Math.min(a.frames - 1, i);
+  }
+  // mode: loop＝循環；once＝播完停在最後一格；onceIdle＝播完回待機
+  function SP(n, t, extra, mode) {
+    let anim = n, tt = Math.max(0, t || 0);
+    if (mode === 'onceIdle' && tt >= sprDur(n)) { tt -= sprDur(n); anim = 'idle_front_calm'; mode = 'loop'; }
+    const frame = spriteFrame(anim, tt, mode === 'onceIdle' ? 'once' : mode);
+    return Object.assign({ kind: 'sprite', anim, frame, cx: 0, gy: 0 }, extra || {});
+  }
+  function storySprite(n, t, mode) { return SP(n, t, {}, mode); }
+  function staticSprite(d) {
+    if (!d || d.kind !== 'sprite') return d;
+    let n = d.anim;
+    if (n === 'trot' || n === 'happy_hop') n = 'idle_front_calm';
+    // 吃東西保留低頭吃的一格；其他動作固定第一格
+    const frame = n === 'eat_treat' ? 1 : 0;
+    return Object.assign({}, d, { anim: n, frame, dx: 0, dy: 0, flip: (n === 'eat_treat' || n === 'tired_rest') ? (d.flip || 1) : 1, sx: 1, sy: 1, rot: 0 });
+  }
+  function spriteUnion(n) {
+    const b = SA[n].bbox;
+    return [Math.min(...b.map((v) => v[0])), Math.min(...b.map((v) => v[1])), Math.max(...b.map((v) => v[2])), Math.max(...b.map((v) => v[3]))];
+  }
+
   let loadP = null;
   function preload() {
     if (loadP) return loadP;
@@ -43,6 +75,7 @@
     // 媽媽 v4 整張無縫全身姿勢（AR-65 歡呼、AR-66 指向、AR-67 揮手、AR-15 送便當、送禮物）
     for (const n of ['mom_pose_cheer', 'mom_pose_point', 'mom_pose_wave', 'mom_pose_bento', 'mom_pose_gift']) LV.push([n, SKINDIR + 'mom_v4/poses/' + n + '.png']);
     const one = (n, src, f, alt) => new Promise((res) => { const im = new Image(); im.onload = () => { IM[n] = im; res(); }; im.onerror = () => { if (alt) { alt = null; im.src = alt; return; } MISSING.push(f); res(); }; im.src = src; });
+    if (hasSprites) for (const n of Object.keys(SA)) { const f = SKINDIR + SA[n].src; LV.push(['sprite_' + n, f]); }
     loadP = Promise.all(L.map(([n, f, alt]) => one(n, f.indexOf('skins/') === 0 ? f : ART + f, f, alt ? ART + alt : null)).concat(LV.map(([n, f]) => one(n, f, f))));
     return loadP;
   }
@@ -134,6 +167,22 @@
   }
   function drawPet(ctx, d, s, ui, measureOnly) {
     const b = box0(); const alpha = d.alpha == null ? 1 : d.alpha; if (alpha <= 0.001) return null;
+    if (d.kind === 'sprite') {
+      const a = SA[d.anim], im = IM['sprite_' + d.anim], cell = SPR.cell || 512;
+      const f = Math.max(0, Math.min(a.frames - 1, d.frame || 0));
+      const m = placeM(d, SPR.anchor[0], SPR.anchor[1], s * (SPR.scaleK || 1));
+      const bb = d.union ? spriteUnion(d.anim) : a.bbox[f];
+      grow(b, m, bb);
+      if (!measureOnly && im) {
+        ctx.save(); ctx.globalAlpha = alpha; ctx.setTransform(...m);
+        ctx.drawImage(im, (f % a.columns) * cell, Math.floor(f / a.columns) * cell, cell, cell, 0, 0, cell, cell);
+        ctx.restore();
+      }
+      const headX = d.anim === 'trot' ? 340 : d.anim === 'eat_treat' ? 350 : d.anim === 'tired_rest' ? 130 : 256;
+      b.headX = apply(m, headX, bb[1])[0];
+      b.sprite = { anim: d.anim, frame: f, flip: d.flip || 1, anchorX: d.cx + (d.dx || 0), anchorY: d.gy + (d.dy || 0), scale: s * (SPR.scaleK || 1) };
+      return b;
+    }
     if (d.kind === 'rig') {
       const P = d.P, rig = RIGS[P.rig], an = RIG_ANCHOR[P.rig];
       for (const n in rig.by) rig.by[n].angle = 0;
@@ -321,11 +370,102 @@
     const tailDeg = (e, t, k) => (e.tailHz > 0 ? e.tailAmp * (k || 1) * Math.sin(t * TAU * e.tailHz) : 0);
     const POSE = (name, extra) => Object.assign({ kind: 'img', name, metaName: name, tailRoot: (META.poses[name] || {}).tail_root, headFrac: (ui.headFrac || {})[name] }, extra);
 
+    // ---- 精靈表動作與等速移動 ----
+    const baseScale = () => {
+      const ms = Lp.momHeightPt && ui.momArtHeightPx ? Lp.momHeightPt / ui.momArtHeightPx : Lp.momScale;
+      return (Lp.petMomRatio ? ms * Lp.petMomRatio : ui.petHeightPt && ui.petArtHeightPx ? ui.petHeightPt / ui.petArtHeightPx : Lp.petScale) * (o.petScaleK ? o.petScaleK() : 1);
+    };
+    // 小跑固定 8 fps；畫面速度＝每個循環的步幅 × 每秒循環數 × 顯示比例
+    const trotSpeed = () => SA.trot.stridePx * (SA.trot.fps / SA.trot.frames) * baseScale() * SPR.scaleK;
+    const idleS = (t, cx, extra) => SP('idle_front_calm', t, Object.assign({ cx: cx == null ? homeX() : cx, gy: Lp.groundY }, extra || {}));
+    const restS = (t, cx) => SP('tired_rest', t, { cx: cx == null ? homeX() : cx, gy: Lp.groundY });
+    const hopS = (t, cx) => SP('happy_hop', t, { cx: cx == null ? homeX() : cx, gy: Lp.groundY }, 'onceIdle');
+
+    function pathLength(pts) { let n = 0; for (let i = 1; i < pts.length; i++) n += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return n; }
+    // 沿路徑等速前進；走完後停在終點待機。時間不夠時等比縮小整條路徑（起點不變）。
+    function followPath(cx, pts, t, dur, repeat) {
+      const v = trotSpeed();
+      let len = pathLength(pts);
+      if (len <= 0.001) return idleS(t, cx);
+      if (dur != null && len > v * dur) {
+        const k = Math.max(0, v * dur / len), o0 = pts[0];
+        // 封閉路徑：以起點縮小
+        pts = pts.map((q) => [o0[0] + (q[0] - o0[0]) * k, o0[1] + (q[1] - o0[1]) * k]);
+        len = pathLength(pts);
+      }
+      let tt = Math.max(0, t);
+      if (repeat && len > 0) {
+        const cycle = len / v;
+        const cycles = dur == null ? Infinity : Math.max(1, Math.floor((dur + 1e-6) / cycle));
+        if (tt < cycle * cycles) tt = tt % cycle;
+        else tt = cycle;
+      }
+      let dist = tt * v;
+      if (dist >= len - 1e-6) {
+        const e = pts[pts.length - 1];
+        return idleS(Math.max(0, tt - len / v), cx, { dx: e[0], dy: e[1] });
+      }
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l <= 0) continue;
+        if (dist <= l) {
+          const u = dist / l;
+          let dx = b[0] - a[0];
+          if (Math.abs(dx) < 1e-6) dx = 1;
+          return SP('trot', tt, { cx, gy: Lp.groundY, dx: a[0] + (b[0] - a[0]) * u, dy: a[1] + (b[1] - a[1]) * u, flip: dx < 0 ? -1 : 1, speed: v });
+        }
+        dist -= l;
+      }
+      return idleS(t, cx);
+    }
+    function runSprite(cx, travel, t, dur) {
+      const h = Math.max(0, travel) / 2;
+      // 關內空間小：往左跑一段再回來，避免轉身時尾巴超出左欄右緣
+      const pts = place === 'level'
+        ? [[0, 0], [-Math.max(h, Math.min(45, trotSpeed() * dur / 2)), 0], [0, 0]]
+        : [[0, 0], [-Math.min(h, 100), 0], [0, 0]];
+      return followPath(cx, pts, t, dur, false);
+    }
+    function circleSprite(cx, r, t, dur) {
+      const pts = [];
+      const N = 96;
+      for (let i = 0; i <= N; i++) {
+        const a = TAU * i / N;
+        let x, y;
+        if (place === 'level') {
+          x = -r * (1 - Math.cos(a));
+          y = -r * ui.circleDepth * Math.pow(Math.sin(a), 2);
+        } else {
+          x = -Math.min(r, 50) * (1 - Math.cos(a));
+          y = -Math.min(r, 50) * ui.circleDepth * Math.pow(Math.sin(a), 2);
+        }
+        pts.push([x, y]);
+      }
+      pts[N] = [0, 0];
+      return followPath(cx, pts, t, dur, false);
+    }
+
     // ---- 片段（clip）：posture / burst / mom / casc / happy ----
     function postureClip() {
       const pn = postureName(), e = expr(), key = pn + '|' + (S.zones.mood || '') + '|' + (S.zones.stamina || '') + (reduce() ? '|r' : '');
       return { kind: 'posture', key, prio: 0, dur: Infinity, frame(t) {
         const g = Lp.groundY, cx = homeX(), fl = Lp.facing;
+        if (hasSprites) {
+          if (pn === 'stand' || pn === 'homeSit' || pn === 'sitQuiet') return { pet: [idleS(t, cx)] };
+          if (/^lie/.test(pn)) return { pet: [restS(t, cx)] };
+          if (pn === 'sitPant') return { pet: [POSE('pose_sit_pant', { cx, gy: g, tailDeg: tailDeg(e, t), sy: 1 + (reduce() ? 0 : 0.012 * Math.sin(t * TAU / (e.breathSec || 2))) })] };
+          if (pn === 'walk') {
+            if (reduce()) return { pet: [idleS(t, cx)] };
+            const W = ui.walk, v = trotSpeed();
+            // 從原站位出發，往左再回來；每次移動都用固定步速
+            const dist = Math.max(W.travelPt, place === 'level' ? 40 : W.travelPt);
+            const move = dist / v, leg = move + W.pauseSec, cyc = 2 * leg, u = t % cyc;
+            if (u < move) return { pet: [SP('trot', u, { cx, gy: g, dx: -v * u, flip: -1, speed: v })] };
+            if (u < leg) return { pet: [idleS(u - move, cx, { dx: -dist })] };
+            if (u < leg + move) return { pet: [SP('trot', u - leg, { cx, gy: g, dx: -dist + v * (u - leg), flip: 1, speed: v })] };
+            return { pet: [idleS(u - leg - move, cx)] };
+          }
+        }
         if (pn === 'stand') return { pet: [{ kind: 'rig', P: rigPose('side_idle', t, e), cx, gy: g, flip: fl }] };
         if (pn === 'walk') {
           const W = ui.walk, cyc = 2 * (W.walkSec + W.pauseSec), u = t % cyc, half = W.travelPt / 2;
@@ -352,8 +492,9 @@
       const seq = []; let tot = 0;
       for (let i = 0; i < n; i++) {
         const a = forced ? forced[i] : order[(S.burstIdx + i) % order.length], d = MB[a] || {};
-        const sec = rand(d.sec) * (full && place === 'reward' ? 1 : 1);
-        if (!forced && tot + sec > (B.burstMaxSec || 99) + 1e-6) break;
+        let sec = rand(d.sec) * (full && place === 'reward' ? 1 : 1);
+        if (hasSprites && a === 'jump') sec = Math.max(sec, sprDur('happy_hop'));
+        if (!forced && tot + sec > (B.burstMaxSec || 99) + (hasSprites ? 0.4 : 0) + 1e-6) break;
         seq.push({ a, t0: tot, sec, travel: rand(d.travelPt), height: d.heightPt, r: rand(d.radiusPt) }); tot += sec;
       }
       if (!seq.length) { const a = order[S.burstIdx % order.length], d = MB[a] || {}; seq.push({ a, t0: 0, sec: rand(d.sec), travel: rand(d.travelPt), height: d.heightPt, r: rand(d.radiusPt) }); tot = seq[0].sec; }
@@ -375,6 +516,13 @@
       return { kind: 'burst', prio: 2, dur: tot, seq: seq.map((q) => q.a), frame(t) {
         const e = expr(), g = Lp.groundY, cx = cxAt(t);
         const q = seq.find((s) => t < s.t0 + s.sec) || seq[seq.length - 1], u = clamp((t - q.t0) / q.sec, 0, 1);
+        if (hasSprites) {
+          const lt = Math.max(0, t - q.t0);
+          const base = CEN ? xs(CEN.standX != null ? CEN.standX : Lp.petX) : cx;
+          if (q.a === 'jump') return { pet: [hopS(lt, base)] };
+          if (q.a === 'run') return { pet: [runSprite(base, k * q.travel, lt, q.sec)] };
+          return { pet: [circleSprite(base, k * q.r, lt, q.sec)] };
+        }
         if (q.a === 'run') { const P = rigPose('run', t, e); const v = Math.cos(TAU * u); return { pet: [{ kind: 'rig', P, cx, gy: g, dx: k * q.travel / 2 * Math.sin(TAU * u), dy: -(P.bob || 0) * 2, flip: v >= 0 ? 1 : -1 }] }; }
         if (q.a === 'jump') { const P = rigPose('jump', u * 1.8, e); return { pet: [{ kind: 'rig', P, cx: CEN ? xs(CEN.standX != null ? CEN.standX : Lp.petX) : cx, gy: g, dy: -k * q.height * P.air, flip: Lp.facing }] }; }
         const P = rigPose('circle', t, e), a = TAU * u, c = Math.cos(a);
@@ -388,6 +536,65 @@
       if (kind === 'pat') { m.angles.mom_arm_R_upper = A5.upperDeg; m.angles.mom_arm_R_fore = A5.foreRelDeg; m.angles.mom_head = A5.headDeg + A5.nodDeg * Math.sin(u * TAU); }
       return m;
     }
+    function momSpriteClip(kind, originalD) {
+      const g = Lp.groundY, H = homeX(), dir = Lp.facing;
+      const tx = xs(Lp[kind + 'X']), exitX = o.mirror ? ui.stageW - Lp.exitX : xs(Lp.exitX);
+      const v = trotSpeed();
+      const time = (a, b) => Math.abs(b - a) / v;
+      const move = (t, a, b) => {
+        const d = b - a, len = Math.abs(d);
+        if (len < 0.001) return idleS(t, b);
+        const u = clamp(t * v / len, 0, 1);
+        return SP('trot', t, { cx: lerp(a, b, u), gy: g, flip: d < 0 ? -1 : 1, speed: v });
+      };
+      const phases = [];
+      const add = (dur, fn) => { const t0 = phases.length ? phases[phases.length - 1].end : 0; phases.push({ t0, dur, end: t0 + dur, fn }); };
+
+      if (kind === 'rub' || kind === 'pickup') {
+        const mid = originalD * (kind === 'rub' ? 0.45 : 0.55);
+        add(time(H, tx), (t) => ({ pet: [move(t, H, tx)], mom: momTarget('nod', 0) }));
+        add(mid, (t) => {
+          const k = clamp(t / mid, 0, 1);
+          if (kind === 'rub') {
+            // 蹭媽媽的腳：沒有對應精靈表，保留原本蹭腳姿勢
+            const e = expr(), seq = ['0', 'p1', 'p2', 'p1', '0', 'm1', 'm2', 'm1'], f = seq[Math.min(7, Math.floor(k * 8))];
+            return { pet: [POSE('rub_sway_' + f, { metaName: 'rub_sway_' + f, tailRoot: META.poses.pose_rub_legs.tail_root, cx: tx, gy: g, flip: dir > 0 ? 1 : -1, tailDeg: tailDeg(Object.assign({}, e, { tailHz: 3 }), t) })], mom: momTarget('nod', k) };
+          }
+          return { pet: [SP('pet_happy', t, { cx: tx, gy: g })], mom: momTarget('pat', k), handOver: true };
+        });
+        add(time(tx, H), (t) => ({ pet: [move(t, tx, H)], mom: momTarget('nod', 1) }));
+      } else {
+        // 叼玩具：去程用小跑；叼著布偶的來回沒有對應精靈表，保留原圖。
+        // 走到媽媽身後附近即淡出，避免長距離離場讓互動拖得太久。
+        const hideX = xs(Lp.momX);
+        const outX = Math.abs(hideX - H) < Math.abs(exitX - H) ? hideX : exitX;
+        const toyAt = { kind: 'img', name: 'prop_plush', metaName: 'prop_plush', cx: tx - dir * ui.toyDropOffset, gy: g, scaleK: ui.toyDropScale };
+        const carry = (t, a, b) => {
+          const d = b - a, len = Math.abs(d), u = len ? clamp(t * v / len, 0, 1) : 1;
+          const P = rigPose(S.zones.stamina === 'high' || !S.zones.stamina ? 'run' : 'walk', t, expr());
+          return { kind: 'rig', P, cx: lerp(a, b, u), gy: g, flip: d < 0 ? -1 : 1, prop: true };
+        };
+        const outT = time(H, outX), backT = time(outX, tx), homeT = time(tx, H);
+        add(outT, (t) => {
+          const d = move(t, H, outX);
+          d.alpha = clamp((outT - t) / 0.25, 0, 1);
+          return { pet: [d], mom: momTarget('nod', 0), behindMom: true };
+        });
+        add(originalD * 0.2, () => ({ pet: [], mom: momTarget('nod', 0) }));
+        add(backT, (t) => {
+          const d = carry(t, outX, tx); d.alpha = clamp(t / 0.25, 0, 1);
+          return { pet: [d], mom: momTarget('nod', 0), behindMom: true };
+        });
+        const sit = Math.max(originalD * 0.25, 1.2);
+        add(sit, (t) => ({ pet: [SP('pet_happy', t, { cx: tx, gy: g })], extras: [toyAt], mom: momTarget('pat', t / sit), handOver: true }));
+        add(homeT, (t) => ({ pet: [carry(t, tx, H)], mom: momTarget('nod', 1) }));
+      }
+      const D = phases[phases.length - 1].end;
+      return { kind: 'mom', sub: kind, prio: 3, dur: D, frame(t) {
+        const ph = phases.find((q) => t < q.end) || phases[phases.length - 1];
+        return ph.fn(Math.max(0, t - ph.t0));
+      } };
+    }
     function momClip(kind) {
       const MI = PS().momInteraction || {}, act = (MI.actions || []).find((a) => a.id === kind) || { sec: 2 };
       const sz = S.zones.stamina || 'high', g = Lp.groundY;
@@ -397,7 +604,12 @@
         return { kind: 'mom', sub: kind + ':look', prio: 3, dur: D, frame(t) {
           const e = expr(), cx = homeX(), u = t / D;
           let pet;
-          if (reduce()) {
+          if (hasSprites) {
+            const pn = postureName();
+            if (/^lie/.test(pn)) pet = [restS(t, cx)];
+            else if (kind === 'pickup' || kind === 'bringToy' || kind === 'rub') pet = [SP('pet_happy', t, { cx, gy: g })];
+            else pet = [idleS(t, cx)];
+          } else if (reduce()) {
             const pn = postureName();
             pet = (pn === 'stand' || pn === 'walk') ? [POSE('pose_turn_34front', { cx, gy: g, flip: -1, tailDeg: tailDeg(Object.assign({}, e, { tailHz: 3 }), t) })] : base.frame(t).pet;
           } else if (sz === 'low') pet = [{ kind: 'rig', P: rigPose('front_idle', t, Object.assign({}, e, { headDeg: 10, tailHz: 3, eye: 'happy' })), cx, gy: g }];
@@ -407,6 +619,7 @@
         } };
       }
       const D = act.sec, legs = (kind === 'bringToy' && sz === 'high') ? 'run' : 'walk';
+      if (hasSprites) return momSpriteClip(kind, D);
       const H = homeX(), dir = Lp.facing;   // dir：小吉面向棋盤的方向（媽媽在反方向）
       const tx = xs(Lp[kind + 'X']), exitX = o.mirror ? ui.stageW - Lp.exitX : xs(Lp.exitX);   // 鏡像時左欄在右邊：改從畫面右緣外出去
       const walkTo = (t, x0, x1, u, face, prop) => { const P = rigPose(legs, t, expr()); return { kind: 'rig', P, cx: lerp(x0, x1, smooth(u)), gy: g, dy: -(P.bob || 0) * 2, flip: face, prop }; };
@@ -439,6 +652,17 @@
     }
     function cascClip(depth, pact) {   // 連續崩塌反應：依姿勢調整（趴＝尾巴拍地 2 下；坐＝起身搖尾巴 0.6 秒再坐下）
       const pn = postureName(), e0 = expr(), g = Lp.groundY, D = pact.durationSec || 0.8;
+      if (hasSprites) {
+        const act = pact.action;
+        if (reduce()) return happyClip(D, 'casc' + depth);
+        if (/^lie/.test(pn)) return { kind: 'casc', sub: 'tailThump', prio: 4, dur: D, frame(t) { return { pet: [restS(t)] }; } };
+        if (act === 'spin' && !/^sit/.test(pn)) {
+          const r = ((PS().motionByPlace || {}).level || {}).circle || {};
+          return { kind: 'casc', sub: act, prio: 4, dur: D, frame(t) { return { pet: [circleSprite(homeX(), r.radiusPt || 16, t, D)] }; } };
+        }
+        const HD = Math.max(D, sprDur('happy_hop'));
+        return { kind: 'casc', sub: /^sit/.test(pn) ? 'standWag' : act, prio: 4, dur: HD, frame(t) { return { pet: [hopS(t)] }; } };
+      }
       if (reduce()) return happyClip(D, 'casc' + depth);
       if (/^lie/.test(pn)) { const base = postureClip(); return { kind: 'casc', sub: 'tailThump', prio: 4, dur: D, frame(t) { const f = base.frame(t); f.pet.forEach((d) => { d.dy = (d.dy || 0) - 3 * Math.abs(Math.sin(t / D * 2 * Math.PI)); }); return f; } }; }
       if (/^sit/.test(pn)) return { kind: 'casc', sub: 'standWag', prio: 4, dur: ui.sitStandWagSec, frame(t) { return { pet: [{ kind: 'rig', P: rigPose('side_happy', t, Object.assign({}, e0, { tailHz: 3 })), cx: homeX(), gy: g, flip: Lp.facing }] }; } };
@@ -452,6 +676,19 @@
     }
     function happyClip(D, sub, prio) {   // 吃點心／開心臉；減少動態＝avatar_happy_static 淡入 0.2 秒
       const g = Lp.groundY;
+      if (hasSprites) {
+        const anim = sub === 'eat' ? 'eat_treat' : sub === 'pat' ? 'pet_happy' : 'happy_hop';
+        const DD = Math.max(D || 0, sprDur(anim));
+        return { kind: prio === 4 || /^casc/.test(sub) ? 'casc' : 'happy', sub, prio: prio != null ? prio : (/^casc/.test(sub) ? 4 : 5), dur: DD, frame(t) {
+          const extra = { cx: homeX(), gy: g };
+          if (anim === 'eat_treat') {
+            extra.flip = Lp.facing || 1;
+            return { pet: [SP(anim, t, extra, 'onceIdle')] };
+          }
+          if (anim === 'pet_happy') return { pet: [SP(anim, t, extra, 'loop')] };
+          return { pet: [SP(anim, t, extra, 'onceIdle')] };
+        } };
+      }
       return { kind: prio === 4 || /^casc/.test(sub) ? 'casc' : 'happy', sub, prio: prio != null ? prio : (/^casc/.test(sub) ? 4 : 5), dur: D, frame(t) {
         if (reduce()) return { pet: [{ kind: 'img', name: 'avatar_happy_static', metaName: 'avatar_happy_static', cx: homeX(), gy: g, scaleK: ui.avatarScaleK }] };
         return { pet: [{ kind: 'rig', P: rigPose('side_happy', t, expr()), cx: homeX(), gy: g, flip: Lp.facing }] };
@@ -509,7 +746,16 @@
     }
     function smallHomeClip(forceJump) {   // 家：偶爾走一小段或跳一下（places.home）
       const jump = forceJump || Math.random() < 0.5, g = Lp.groundY, d = ((PS().motionByPlace || {}).roomAndYard || {}).jump || {};
-      const D = jump ? d.sec : ui.home.smallWalkSec;
+      let D = jump ? d.sec : ui.home.smallWalkSec;
+      if (hasSprites) {
+        if (jump) D = Math.max(D, sprDur('happy_hop'));
+        else D = Math.max(D, 2 * ui.home.smallWalkPt / trotSpeed());
+        const SD = D;
+        return { kind: 'burst', sub: jump ? 'homeJump' : 'homeWalk', prio: 2, dur: SD, frame(t) {
+          if (jump) return { pet: [hopS(t)] };
+          return { pet: [followPath(homeX(), [[0, 0], [-ui.home.smallWalkPt, 0], [0, 0]], t, SD, false)] };
+        } };
+      }
       return { kind: 'burst', sub: jump ? 'homeJump' : 'homeWalk', prio: 2, dur: D, frame(t) {
         const u = t / D, e = expr();
         if (jump) { const P = rigPose('jump', u * 1.8, e); return { pet: [{ kind: 'rig', P, cx: homeX(), gy: g, dy: -d.heightPt * P.air, flip: Lp.facing }] }; }
@@ -549,6 +795,7 @@
       const s = (Lp.petMomRatio ? ms * Lp.petMomRatio : ui.petHeightPt && ui.petArtHeightPx ? ui.petHeightPt / ui.petArtHeightPx : Lp.petScale) * (o.petScaleK ? o.petScaleK() : 1), mx = xs(Lp.momX), mg = Lp.momGroundY;
       const handOver = fc.handOver && k >= 1, behind = fc.behindMom;
       const pets = []; if (fp) fp.pet.forEach((d) => pets.push(Object.assign({}, d, { alpha: (d.alpha == null ? 1 : d.alpha) * (1 - k) }))); fc.pet.forEach((d) => pets.push(Object.assign({}, d, { alpha: (d.alpha == null ? 1 : d.alpha) * (fp ? k : 1) })));
+      if (reduce()) for (let i = 0; i < pets.length; i++) pets[i] = staticSprite(pets[i]);
       const drawPets = () => { let mainB = null, mainA = -1, all = null; pets.forEach((d) => { const b = drawPet(C2, d, s, ui); if (!b) return; if (d.alpha > mainA) { mainA = d.alpha; mainB = b; } if (d.alpha > 0.05) all = all ? { x0: Math.min(all.x0, b.x0), y0: Math.min(all.y0, b.y0), x1: Math.max(all.x1, b.x1), y1: Math.max(all.y1, b.y1) } : b; }); (fc.extras || []).forEach((d) => drawPet(C2, d, s, ui)); return { mainB, all }; };
       let mb, pb;
       // 過關頁平常＝媽媽 v4 整張歡呼（AR-65）；小吉來互動（點頭、摸頭）時才回到拆件做動作
@@ -563,6 +810,9 @@
       if (Lp.floorBand) mb.y1 = Math.min(mb.y1, Lp.floorBand.y0);
       mb.bodyX1 = fullIdle ? mb.bodyX1 : drawMom(C2, mp, mx, mg, ms, { measureOnly: true, only: /^mom_(torso|lower_body|head|hair)$/ }).x1;   // 媽媽身體右緣（不含伸出去摸頭的手）
       S.momBox = mb; S.lastBox = pb.all; S.mainBox = pb.mainB; S.frames++;
+      S.sprite = pb.mainB && pb.mainB.sprite ? Object.assign({}, pb.mainB.sprite) : null;
+      if (S.sprite) { cv.dataset.sprite = S.sprite.anim; cv.dataset.frame = String(S.sprite.frame + 1); }
+      else { delete cv.dataset.sprite; delete cv.dataset.frame; }
       stats(pb.all, mb, fc, fp);
       updateBubble(pb.mainB);
     }
@@ -601,7 +851,23 @@
       onSwap() { S.busy = true; wrapUp('swap'); },
       onMoveEnd() { S.busy = false; S.busyEndAt = S.clock; },
       casc(depth, pact) { if (S.cur && (S.cur.kind === 'mom' || S.cur.kind === 'burst')) wrapUp('casc'); return start(cascClip(depth, pact || {})); },
-      happy(sec, sub) { if (S.cur && (S.cur.kind === 'mom' || S.cur.kind === 'burst')) wrapUp(sub || 'happy'); return start(happyClip(sec, sub || 'happy', 5)); },
+      happy(sec, sub) {
+        if (S.cur && (S.cur.kind === 'mom' || S.cur.kind === 'burst')) wrapUp(sub || 'happy');
+        if (hasSprites && S.cur && S.cur.kind === 'happy') {
+          const elapsed = S.clock - S.curT0;
+          // 連續摸頭：延長目前的撒嬌，不從頭跳回第一格
+          if (sub === 'pat' && S.cur.sub === 'pat') { S.cur.dur = Math.max(S.cur.dur, elapsed + sprDur('pet_happy')); return true; }
+          // 連續給零食：正在吃就讓這一次播完，不重複從頭播放
+          if (sub === 'eat' && S.cur.sub === 'eat' && elapsed < sprDur('eat_treat')) return true;
+          // 前一個開心／餵食動作已播完或要換成另一個餵食互動：允許切換
+          if ((sub === 'eat' || sub === 'toy' || sub === 'pat') && S.cur.prio === 5) {
+            switchTo(happyClip(sec, sub, 5), fadeSec());
+            log('start', { kind: 'happy', sub, dur: +S.cur.dur.toFixed(2) });
+            return true;
+          }
+        }
+        return start(happyClip(sec, sub || 'happy', 5));
+      },
       force(kind, opt) {   // 開發／截圖用：立刻開始某個動作
         if (S.cur && S.cur.kind !== 'posture') switchTo(postureClip(), 0);
         if (kind === 'burst' || kind === 'full') return start(burstClip(kind === 'full'));
@@ -619,10 +885,11 @@
       debug() {
         const st = {}; Object.keys(S.stats).forEach((k) => { const v = S.stats[k]; st[k] = { frames: v.frames, maxRight: +v.maxRight.toFixed(1), minLeft: +v.minLeft.toFixed(1), minTop: +v.minTop.toFixed(1), maxBottom: +v.maxBottom.toFixed(1), minGapMom: +v.minGapMom.toFixed(1), xsN: v.xs.size }; });
         const mbx = S.momBox, bx = S.lastBox;
-        return { place, clock: +S.clock.toFixed(3), zones: Object.assign({}, S.zones), posture: postureName(), clip: S.cur && S.cur.kind, sub: S.cur && (S.cur.sub || (S.cur.seq && S.cur.seq.join('+'))), fading: !!S.prev, momCount: S.momCount, nextMomAt: S.nextMomAt, nextBurstAt: S.nextBurstAt, hint: Object.assign({}, S.hint), bubbleOn: S.bubbleOn, bubbleIcon: S.bubbleIcon, bubblePos: S.bubblePos, bubbleOpacity: getComputedStyle(bub).opacity, petBox: bx && { x0: +bx.x0.toFixed(1), y0: +bx.y0.toFixed(1), x1: +bx.x1.toFixed(1), y1: +bx.y1.toFixed(1) }, momBox: mbx && { x0: +mbx.x0.toFixed(1), y0: +mbx.y0.toFixed(1), x1: +mbx.x1.toFixed(1), y1: +mbx.y1.toFixed(1) }, momFace: mbx && mbx.face, stats: st, log: S.log.slice(-80), clampHits: Object.assign({}, CLAMP_HITS), missing: MISSING.slice(), reduce: reduce() };
+        return { place, sprite: S.sprite ? Object.assign({}, S.sprite) : null, clock: +S.clock.toFixed(3), zones: Object.assign({}, S.zones), posture: postureName(), clip: S.cur && S.cur.kind, sub: S.cur && (S.cur.sub || (S.cur.seq && S.cur.seq.join('+'))), fading: !!S.prev, momCount: S.momCount, nextMomAt: S.nextMomAt, nextBurstAt: S.nextBurstAt, hint: Object.assign({}, S.hint), bubbleOn: S.bubbleOn, bubbleIcon: S.bubbleIcon, bubblePos: S.bubblePos, bubbleOpacity: getComputedStyle(bub).opacity, petBox: bx && { x0: +bx.x0.toFixed(1), y0: +bx.y0.toFixed(1), x1: +bx.x1.toFixed(1), y1: +bx.y1.toFixed(1) }, momBox: mbx && { x0: +mbx.x0.toFixed(1), y0: +mbx.y0.toFixed(1), x1: +mbx.x1.toFixed(1), y1: +mbx.y1.toFixed(1) }, momFace: mbx && mbx.face, stats: st, log: S.log.slice(-80), clampHits: Object.assign({}, CLAMP_HITS), missing: MISSING.slice(), reduce: reduce() };
       },
       resetStats() { S.stats = {}; S.log = []; },
       pause(v) { S.paused = !!v; },
+      renderNow() { render(0); },   // 開發／驗證用：暫停時重畫目前時間
       advance(sec) { S.clock += sec; },
       petRect() { const b = S.mainBox || S.lastBox; return b ? { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 } : null; },
       destroy() { S.dead = true; cancelAnimationFrame(raf); cv.remove(); bub.remove(); },
@@ -677,6 +944,7 @@
       const ctxP = dprCtx(rawP, DPR);
       const pn = st.pose && imgPose(st.pose);
       if (pn) {
+        delete cvP.dataset.sprite; delete cvP.dataset.frame;
         boxes.pet = drawImgPose(ctxP, pn, o.petX, o.groundY, s, st.shakeDx, st.tailDeg);
         if (st.pose === 'shake' && IM.pose_shake_water_drops) {
           const w = SP.dropsWidthPt || 300, k = w / 512, cy = SP.dropsCenterY || 700;
@@ -684,6 +952,17 @@
           ctxP.setTransform(k, 0, 0, k, o.petX - 256 * k, cy + bob - 256 * k);
           ctxP.drawImage(IM.pose_shake_water_drops, 0, 0);
         }
+      } else if (hasSprites) {
+        const n = st.spriteAct || (st.pet === 'side_happy' ? 'happy_hop' : 'idle_front_calm');
+        const face = o.momX <= o.petX ? -1 : 1;
+        let d;
+        if (n === 'happy_hop' || n === 'eat_treat') d = storySprite(n, t || 0, 'onceIdle');
+        else d = storySprite(n, t || 0);
+        d.cx = o.petX; d.gy = o.groundY;
+        if (d.anim === 'trot' || d.anim === 'eat_treat') d.flip = face;
+        if (reduce()) d = staticSprite(d);
+        boxes.pet = drawPet(ctxP, d, s, ui);
+        cvP.dataset.sprite = d.anim; cvP.dataset.frame = String(d.frame + 1);
       } else {
         ctxP.setTransform(1, 0, 0, 1, 0, 0);
         const e = { tailHz: 0, tailAmp: 0, eye: 'open', mouth: 'closed' };
@@ -693,7 +972,7 @@
     }
     // 動畫：尾巴擺動（甩水、低頭）、發抖微震
     let raf = 0, t0 = 0;
-    const animated = () => st.pose === 'shake' || st.pose === 'headDown' || (st.pose === 'shiver' && !reduce());
+    const animated = () => st.pose === 'shake' || st.pose === 'headDown' || (st.pose === 'shiver' && !reduce()) || (hasSprites && !(st.pose && imgPose(st.pose)) && !reduce());
     function tick(now) {
       raf = 0;
       if (!cvP.isConnected) return;
@@ -712,8 +991,19 @@
     }
     preload().then(() => { st.ready = true; restart(); });
     const cls = (cv, c) => { cv.classList.remove('bob', 'jump'); if (c) { void cv.offsetWidth; cv.classList.add(c); } };
+    function storySpriteFor(ln) {
+      if (!hasSprites || !ln) return null;
+      const a = ln.action || '';
+      if (/吃/.test(a) && !/發抖/.test(a)) return 'eat_treat';
+      if (/摸頭|摸了摸|把頭靠在/.test(a)) return 'pet_happy';
+      if (/跳/.test(a)) return 'happy_hop';
+      if (/趴|睡著|睡墊|躺在/.test(a)) return 'tired_rest';
+      if (/跑|奔/.test(a) && !/叼|跑完/.test(a)) return 'trot';
+      return null;
+    }
     function poseFor(ln) {
       const a = (ln && ln.action) || '';
+      if (hasSprites && storySpriteFor(ln) === 'eat_treat') return null;
       for (const [re, k] of rules) if (new RegExp(re).test(a)) return k;
       return null;
     }
@@ -725,17 +1015,20 @@
       // L1 關前：發抖那格之前（小吉還沒出現動作）也用發抖（wf10a 第 2 格）。媽媽遞便當：該格台詞有「便當」且是送禮便當的段落。
       setFrame(ln, i, lines) {
         const k = poseFor(ln);
+        const sa = storySpriteFor(ln);
+        if (sa) st.spriteAct = sa;
+        else if (k || ln.speaker === 'pet' || ln.speaker === 'narrator') st.spriteAct = null;
         if (k) st.pose = k;
         else if (ln.speaker === 'pet' || ln.speaker === 'narrator') st.pose = null;
         if (!st.pose && SP.shiverLead !== false && lines && lines.slice(i + 1).some((l) => poseFor(l) === 'shiver') && !lines.slice(0, i).some((l) => l.speaker === 'pet')) st.pose = 'shiver';
         const txt = (ln.text || '') + ' ' + (ln.action || '');
         if (/便當/.test(txt) && ln.speaker === 'player') st.mom = 'bento';
         else if (st.mom === 'bento' && !(ln.speaker === 'pet' && /便當/.test(txt))) st.mom = 'smile';
-        if (st.mom === 'bento' && !k && ln.speaker === 'pet') st.pose = 'headDown';
+        if (st.mom === 'bento' && !k && ln.speaker === 'pet' && !(hasSprites && sa === 'eat_treat')) st.pose = 'headDown';
         restart();
         return { pet: st.pose, mom: MOM_FULL[st.mom] ? st.mom : null };   // 整張姿勢（便當等）不要被後面的 cheer／smile 蓋掉
       },
-      bob(which) { if (which === 'mama') cls(cvM, 'bob'); else if (which === 'jump') cls(cvP, 'jump'); else cls(cvP, 'bob'); },
+      bob(which) { if (which === 'mama') cls(cvM, 'bob'); else if (hasSprites) cls(cvP); else if (which === 'jump') cls(cvP, 'jump'); else cls(cvP, 'bob'); },
       reset() { cls(cvM); cls(cvP); },
       debug() { return { st: Object.assign({}, st), boxes: JSON.parse(JSON.stringify(boxes)), reduce: reduce() }; },
     };
@@ -760,8 +1053,33 @@
       const rig = k === 'excited' ? 'side_happy' : 'front_idle';
       return { kind: 'rig', P: rigPose(rig, 0, { tailHz: 0, tailAmp: 0, eye: k === 'excited' ? 'happy' : 'open', mouth: 'closed' }), flip: 1 };
     };
+    const spriteStill = o.who !== 'mom' && hasSprites;
+    const stillReduce = () => o.reduce ? !!o.reduce() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const stillSpeed = () => (o.speed ? o.speed() : 1) || 1;
+    let stillStart = performance.now(), stillRaf = 0, lastKey = '';
+    const stillAnim = (k) => k === 'sleepy' || k === 'sleep' ? 'tired_rest' : k === 'eat' ? 'eat_treat' : k === 'pat' ? 'pet_happy' : k === 'trot' ? 'trot' : k === 'excited' ? 'happy_hop' : 'idle_front_calm';
+    const spriteStillDesc = (t) => {
+      const n = stillAnim(o.kind);
+      let d;
+      if (n === 'happy_hop' && /\bjump\b/.test(o.cls || '')) d = SP(n, t, {}, 'loop');
+      else if (n === 'happy_hop' || n === 'eat_treat') d = SP(n, t, {}, 'onceIdle');
+      else d = SP(n, t, {});
+      if (stillReduce()) d = staticSprite(d);
+      return d;
+    };
     const measure = () => {
       if (o.who === 'mom') { const fn = momFull(o.kind); if (fn) return drawMomImage(ctx, fn, 0, 0, 1, { measureOnly: true }); const mp = momPose(o.kind); return drawMom(ctx, { angles: mp.angles || {}, eyes: mp.eyes, mouth: mp.mouth, handR: mp.handR, handL: mp.handL }, 0, 0, 1, { measureOnly: true }); }
+      if (spriteStill) {
+        // 用整段動作的聯集外框固定比例，換格時不會忽大忽小
+        const n = stillAnim(o.kind);
+        const b = drawPet(ctx, { kind: 'sprite', anim: n, frame: 0, union: true, cx: 0, gy: 0 }, 1, ui, true);
+        if (n === 'happy_hop' || n === 'eat_treat') {
+          const ib = drawPet(ctx, { kind: 'sprite', anim: 'idle_front_calm', frame: 0, union: true, cx: 0, gy: 0 }, 1, ui, true);
+          b.x0 = Math.min(b.x0, ib.x0); b.y0 = Math.min(b.y0, ib.y0); b.x1 = Math.max(b.x1, ib.x1); b.y1 = Math.max(b.y1, ib.y1);
+        }
+        b.y1 = Math.max(0, b.y1);
+        return b;
+      }
       return drawPet(ctx, Object.assign(petDesc(o.kind), { cx: 0, gy: 0 }), 1, ui, true);
     };
     const paint = () => {
@@ -774,14 +1092,37 @@
       // 代理 context 會把 DPR 乘進每一次 setTransform（iPad Retina 修正）
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (o.who === 'mom') { const fn = momFull(o.kind); if (fn) drawMomImage(ctx, fn, tx, ty, s); else { const mp = momPose(o.kind); drawMom(ctx, { angles: mp.angles || {}, eyes: mp.eyes, mouth: mp.mouth, handR: mp.handR, handL: mp.handL }, tx, ty, s); } }
+      else if (spriteStill) {
+        const t = (performance.now() - stillStart) / 1000 * stillSpeed();
+        const d = spriteStillDesc(t);
+        const bb = drawPet(ctx, Object.assign(d, { cx: tx, gy: ty }), s, ui);
+        cv.dataset.sprite = d.anim; cv.dataset.frame = String(d.frame + 1);
+        cv.spriteInfo = bb && bb.sprite;
+      }
       else drawPet(ctx, Object.assign(petDesc(o.kind), { cx: tx, gy: ty }), s, ui);
       cv.dataset.ready = '1';
     };
-    preload().then(() => { if (cv.isConnected) paint(); });
-    cv.setKind = (k) => { o.kind = k; cv.dataset.kind = k || ''; if (st0.loaded && cv.isConnected) paint(); };
+    const stillLoop = () => {
+      stillRaf = 0;
+      if (!cv.isConnected) return;
+      const t = (performance.now() - stillStart) / 1000 * stillSpeed();
+      const d = spriteStillDesc(t), key = d.anim + ':' + d.frame + ':' + stillReduce();
+      if (key !== lastKey) { lastKey = key; paint(); }
+      stillRaf = requestAnimationFrame(stillLoop);
+    };
+    if (spriteStill) {
+      cv.classList.add('sprite-char');
+      if (o.parent && o.parent.classList) o.parent.classList.add('sprite-char');
+    }
+    preload().then(() => { if (cv.isConnected) { stillStart = performance.now(); paint(); if (spriteStill && !stillRaf) stillRaf = requestAnimationFrame(stillLoop); } });
+    cv.setKind = (k) => {
+      if (spriteStill && o.kind === k && st0.loaded) return;
+      o.kind = k; cv.dataset.kind = k || ''; stillStart = performance.now(); lastKey = '';
+      if (st0.loaded && cv.isConnected) { paint(); if (spriteStill && !stillRaf) stillRaf = requestAnimationFrame(stillLoop); }
+    };
     const st0 = { loaded: false };
     preload().then(() => { st0.loaded = true; });
     return cv;
   }
-  window.PetStage = { preload, create, missing: MISSING, images: IM, rigPose, drawPet, drawMom, storyChars, still };
+  window.PetStage = { sprites: SPR, preload, create, missing: MISSING, images: IM, rigPose, drawPet, drawMom, storyChars, still };
 })();
