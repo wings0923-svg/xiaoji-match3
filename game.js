@@ -129,7 +129,10 @@ const skinPath = (f) => SK.base + f;
 const shopSrc = (id, pt) => { const m = SK.shopPng && SK.shopPng[id]; if (m && pt) { const k = Object.keys(m).map(Number).sort((a, b) => Math.abs(a - 2 * pt) - Math.abs(b - 2 * pt))[0]; return skinPath(m[k]); } return skinPath(SK.shop[id]); };
 const artSrc = (id) => (SK.shopPng && SK.shopPng[id] && ['bento', 'water_bottle', 'cool_towel'].includes(id) ? shopSrc(id, 110) : SK.art && SK.art[id] ? skinPath(SK.art[id]) : SK.shop[id] ? skinPath(SK.shop[id]) : null);   // v0.9.9：劇情送禮格的便當／小水壺換真圖（AR-18／19）   // v0.9 線稿（小物、房間圖示）
 const IMG = {};
+let preloadStarted = false;
 function preload(cb) {
+  if (preloadStarted) { if (cb) cb(); return; }
+  preloadStarted = true;
   const files = new Set();
   const walk = (o) => Object.values(o).forEach((v) => (typeof v === 'string' ? files.add(v) : walk(v)));
   // IOS-7：characters（舊線稿 pet_*.svg／player_*.svg）不再預載——角色一律由 PetStage 真圖畫，只有 PetStage 不在時才由 <img> 退回線稿（那時才會載入）
@@ -311,7 +314,7 @@ const v099Src = (k) => (SK.v099 && SK.v099[k] ? skinPath(SK.v099[k]) : null);
 function bgLiving(parent) {
   const src = v099Src('bgLiving');
   if (!src) return false;
-  const im = imgEl(src, 0, 0, 1366, 1152, { objectFit: 'fill' }); im.dataset.name = 'bg-living'; parent.appendChild(im);
+  const im = imgEl(src, 0, 0, 1366, 1152, { objectFit: 'fill' }); im.dataset.name = 'bg-living'; im.fetchPriority = 'high'; im.decoding = 'async'; parent.appendChild(im);
   return true;
 }
 // v0.9.10 溫暖客廳 v2（handoff §18.4、flow §14Q.4）：
@@ -3497,9 +3500,15 @@ window.DEV = {
 // =========================================================================
 // 啟動
 // =========================================================================
-preload(() => {
+// 首頁不要等全部圖檔載完才出現。背景和角色一邊下載一邊畫，避免慢速網路超過十秒還是空白。
+(() => {
   const lvParam = parseInt(Q.get('level') || '0', 10);
   if (lvParam > 0) { const i = Math.min(LEVELS.length, lvParam) - 1; S.unlocked = Math.max(S.unlocked, i); startLevel(i, { fresh: true }); }
   else showHome();
-});
+  // 媽媽和小吉先載。關卡小圖等他們到了再載，避免搶頻寬。
+  const startRest = () => preload(() => {});
+  if (window.PetStage) window.PetStage.preload().then(() => setTimeout(startRest, 200), startRest);
+  else startRest();
+  setTimeout(startRest, 12000);
+})();
 })();

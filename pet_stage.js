@@ -59,24 +59,43 @@
   let loadP = null;
   function preload() {
     if (loadP) return loadP;
-    const L = [];
-    for (const rig of ['side', 'front']) for (const p of RC[rig].parts) L.push([p.name, 'xiaoji_parts/' + rig + '/' + p.name + '.png']);
-    L.push(['side_prop_toy_in_mouth', 'xiaoji_parts/side/side_prop_toy_in_mouth.png']);
-    for (const n of Object.keys(POSE_LAYERED)) { L.push([n + '_body', 'xiaoji_parts/poses/layers/' + n + '_body.png'], [n + '_tail', 'xiaoji_parts/poses/layers/' + n + '_tail.png']); }
-    for (const n of ['pose_sleepy', 'pose_lie_droop', 'pose_rest_eyes_closed', 'avatar_happy_static']) L.push([n, 'xiaoji_parts/poses/' + n + '.png']);
-    for (const k of SWAY) L.push(['rub_sway_' + k + '_body', 'xiaoji_parts/poses/rub_sway/rub_sway_' + k + '_body.png'], ['rub_sway_' + k + '_tail', 'xiaoji_parts/poses/rub_sway/rub_sway_' + k + '_tail.png']);
-    L.push(['prop_plush', 'xiaoji_parts/poses/props/pose_carry_toy_prop_plush.png']);
-    for (const n of META.momRig.order) L.push([n, SKINDIR + 'mom_v4/front/' + n + '.png', 'mom_parts/front/' + n + '.png']);   // 媽媽 v4 定稿拆件
-    L.push(['hint_bubble', 'ui_hint_bubble/hint_bubble@3x.png']);
-    // v0.9.9 劇情姿勢（AR-07／08／09／15／16）：從 skins/<skin>/v099/ 載入（原型資料夾內，打包 GitHub Pages 不會 404）
-    const V = 'skins/' + ((window.CONFIG && CONFIG.skin) || 'lineart') + '/v099/';
-    const LV = [];
-    for (const n of ['pose_shiver', 'pose_shake_water', 'pose_head_down', 'pose_carry_toy_squeaky_ball', 'pose_shake_water_body', 'pose_shake_water_tail', 'pose_head_down_body', 'pose_head_down_tail', 'pose_shake_water_drops']) LV.push([n, V + n + '.png']);
-    // 媽媽 v4 整張無縫全身姿勢（AR-65 歡呼、AR-66 指向、AR-67 揮手、AR-15 送便當、送禮物）
-    for (const n of ['mom_pose_cheer', 'mom_pose_point', 'mom_pose_wave', 'mom_pose_bento', 'mom_pose_gift']) LV.push([n, SKINDIR + 'mom_v4/poses/' + n + '.png']);
     const one = (n, src, f, alt) => new Promise((res) => { const im = new Image(); im.onload = () => { IM[n] = im; res(); }; im.onerror = () => { if (alt) { alt = null; im.src = alt; return; } MISSING.push(f); res(); }; im.src = src; });
-    if (hasSprites) for (const n of Object.keys(SA)) { const f = SKINDIR + SA[n].src; LV.push(['sprite_' + n, f]); }
-    loadP = Promise.all(L.map(([n, f, alt]) => one(n, f.indexOf('skins/') === 0 ? f : ART + f, f, alt ? ART + alt : null)).concat(LV.map(([n, f]) => one(n, f, f))));
+    const loadList = (items) => Promise.all(items.map(([n, f, alt]) => one(n, f.indexOf('skins/') === 0 ? f : ART + f, f, alt ? SKINDIR + alt : null)));
+    // 首頁先只載媽媽正面和待機小吉，其他圖等這兩樣到了再載，避免搶頻寬、也避免 iPad 一次解開太多大圖。
+    const first = [];
+    for (const n of META.momRig.order) first.push([n, SKINDIR + 'mom_v4/front_crop/' + n + '.webp', 'mom_v4/front/' + n + '.png']);
+    first.push(['hint_bubble', 'ui_hint_bubble/hint_bubble@3x.png']);
+    if (hasSprites && SA.idle_front_calm) first.push(['sprite_idle_front_calm', SKINDIR + SA.idle_front_calm.src]);
+    else for (const p of RC.front.parts) first.push([p.name, 'xiaoji_parts/front/' + p.name + '.png']);
+
+    const later = [];
+    const rigs = hasSprites ? ['side'] : ['side'];
+    for (const rig of rigs) for (const p of RC[rig].parts) later.push([p.name, 'xiaoji_parts/' + rig + '/' + p.name + '.png']);
+    later.push(['side_prop_toy_in_mouth', 'xiaoji_parts/side/side_prop_toy_in_mouth.png']);
+    const layered = hasSprites ? ['pose_sit_pant'] : Object.keys(POSE_LAYERED);
+    for (const n of layered) { later.push([n + '_body', 'xiaoji_parts/poses/layers/' + n + '_body.png'], [n + '_tail', 'xiaoji_parts/poses/layers/' + n + '_tail.png']); }
+    if (!hasSprites) for (const n of ['pose_sleepy', 'pose_lie_droop', 'pose_rest_eyes_closed', 'avatar_happy_static']) later.push([n, 'xiaoji_parts/poses/' + n + '.png']);
+    for (const k of SWAY) later.push(['rub_sway_' + k + '_body', 'xiaoji_parts/poses/rub_sway/rub_sway_' + k + '_body.png'], ['rub_sway_' + k + '_tail', 'xiaoji_parts/poses/rub_sway/rub_sway_' + k + '_tail.png']);
+    later.push(['prop_plush', 'xiaoji_parts/poses/props/pose_carry_toy_prop_plush.png']);
+    const V = 'skins/' + ((window.CONFIG && CONFIG.skin) || 'lineart') + '/v099/';
+    for (const n of ['pose_shiver', 'pose_shake_water', 'pose_head_down', 'pose_carry_toy_squeaky_ball', 'pose_shake_water_body', 'pose_shake_water_tail', 'pose_head_down_body', 'pose_head_down_tail', 'pose_shake_water_drops']) later.push([n, V + n + '.png']);
+    for (const n of ['mom_pose_cheer', 'mom_pose_point', 'mom_pose_wave', 'mom_pose_bento', 'mom_pose_gift']) later.push([n, SKINDIR + 'mom_v4/poses_crop/' + n + '.png']);
+
+    loadP = loadList(first).then(() => {
+      let laterStarted = false;
+      const start = () => {
+        if (laterStarted) return;
+        laterStarted = true;
+        loadList(later).then(() => {
+          if (!hasSprites) return;
+          Object.keys(SA).filter((n) => n !== 'idle_front_calm').forEach((n) => one('sprite_' + n, SKINDIR + SA[n].src, SA[n].src));
+        });
+      };
+      const bg = document.querySelector('[data-name="bg-living"]');
+      if (bg && !bg.complete) bg.addEventListener('load', () => setTimeout(start, 400), { once: true });
+      else setTimeout(start, 1200);
+      setTimeout(start, 7000);
+    });
     return loadP;
   }
 
@@ -226,6 +245,8 @@
 
   // ---------- 媽媽分件（mom_rig.json；upper 臂在軀幹後面＝order 已排好） ----------
   const MOM_LIM = { mom_head: [-10, 10], mom_torso: [-4, 4], mom_lower_body: [-3, 3], mom_arm_R_upper: [-5, 60], mom_arm_R_fore: [-10, 120], mom_arm_L_upper: [-60, 5], mom_arm_L_fore: [-120, 10], mom_hand_R: [-15, 15], mom_hand_L: [-15, 15] };
+  const MOM_CROP = {"mom_arm_L_fore":[343,363],"mom_arm_L_upper":[356,216],"mom_arm_R_fore":[585,363],"mom_arm_R_upper":[572,214],"mom_eyes_blink":[458,102],"mom_eyes_open":[458,102],"mom_eyes_smile":[458,102],"mom_hair":[443,17],"mom_hand_L_open":[342,486],"mom_hand_L_point":[305,483],"mom_hand_L_relaxed":[353,492],"mom_hand_L_thumb":[327,486],"mom_hand_R_open":[576,486],"mom_hand_R_point":[583,483],"mom_hand_R_relaxed":[594,492],"mom_hand_R_thumb":[592,486],"mom_head":[440,16],"mom_lower_body":[365,515],"mom_mouth_laugh":[465,137],"mom_mouth_smile":[465,137],"mom_mouth_talk":[465,137],"mom_shadow":[360,984],"mom_torso":[391,190],"mom_pose_bento":[346,17],"mom_pose_cheer":[287,16],"mom_pose_gift":[355,17],"mom_pose_kneel_dress":[319,247],"mom_pose_point":[343,17],"mom_pose_wave":[337,17]};
+  const momCrop = (n) => { const im = IM[n], c = MOM_CROP[n]; return (im && c && im.naturalWidth && im.naturalWidth < 1024) ? c : [0, 0]; };
   const MOM_ANCHOR = [502, 1005];   // 媽媽 v4：身體中心 x=502、腳底 y=1005（art/mom_parts/poses_meta.json）
   // 媽媽 v4 整張姿勢：這些姿勢一律畫整張圖，不用拆件旋轉手臂
   const MOM_FULL = { cheer: 'mom_pose_cheer', point: 'mom_pose_point', wave: 'mom_pose_wave', bento: 'mom_pose_bento', gift: 'mom_pose_gift' };
@@ -233,7 +254,7 @@
   function drawMomImage(ctx, name, x, gy, s, opt) {   // 中心 x=502 對 x、腳底 y=1005 對 gy（和拆件待機同一個錨點，切換不位移）
     const m = mul(mul(T(x, gy), Sc(s, s)), T(-MOM_ANCHOR[0], -MOM_ANCHOR[1]));
     const b = box0(); grow(b, m, (META.momPose || {})[name] || [0, 0, 1024, 1024]);
-    if (IM[name] && !(opt && opt.measureOnly)) { ctx.save(); ctx.setTransform(...m); ctx.drawImage(IM[name], 0, 0); ctx.restore(); }
+    if (IM[name] && !(opt && opt.measureOnly)) { ctx.save(); ctx.setTransform(...m); const c = momCrop(name); ctx.drawImage(IM[name], c[0], c[1]); ctx.restore(); }
     const hb = META.mom.mom_head; b.face = { x: x, y: gy + ((hb[1] + hb[3]) / 2 - MOM_ANCHOR[1]) * s };
     b.bodyX1 = b.x1;
     return b;
@@ -253,7 +274,7 @@
       if (/^mom_hand_L_/.test(n) && n !== 'mom_hand_L_' + (mp.handL || 'relaxed')) continue;
       if (opt.only && !opt.only.test(n)) continue; if (opt.skip && opt.skip.test(n)) continue;
       const m = W(n); grow(b, m, META.mom[n]);
-      if (IM[n] && !opt.measureOnly) { ctx.save(); ctx.setTransform(...m); ctx.drawImage(IM[n], 0, 0); ctx.restore(); }
+      if (IM[n] && !opt.measureOnly) { ctx.save(); ctx.setTransform(...m); const c = momCrop(n); ctx.drawImage(IM[n], c[0], c[1]); ctx.restore(); }
     }
     const hm = W('mom_head'), hb = META.mom.mom_head, f = apply(hm, (hb[0] + hb[2]) / 2, (hb[1] + hb[3]) / 2);
     b.face = { x: f[0], y: f[1] };
