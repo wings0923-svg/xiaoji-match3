@@ -67,6 +67,30 @@
   .devbar { position: absolute; left: 470px; top: 0; height: 24px; display: flex; gap: 4px; z-index: 200; }
   .devbar button { font: 12px sans-serif; padding: 2px 6px; opacity: .85; }
   .devtag { position: absolute; left: 600px; top: 0; font-size: 18px; background: #FFE3A0; padding: 0 10px; border-radius: 0 0 8px 8px; z-index: 199; }
+
+  /* 成品按鈕預覽：預先繪製的水彩紙片；文字仍由程式顯示。 */
+  #stage .btn:not(.hint-plain) {
+    isolation: isolate;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #stage .btn:not(.hint-plain)::before {
+    content: ""; position: absolute; pointer-events: none; z-index: -1;
+    top: var(--wc-t,-4px); right: var(--wc-r,-4px);
+    bottom: var(--wc-b,-4px); left: var(--wc-l,-4px);
+    background-image: var(--wc-image,var(--wc-default));
+    background-size: 100% 100%; background-repeat: no-repeat;
+  }
+  #stage .btn:not(.hint-plain)::after { content: none; }
+  #stage .btn.primary { --wc-default: url('skins/lineart/buttons_wc/primary_600x88_up_plain.webp'); }
+  #stage .btn.secondary { --wc-default: url('skins/lineart/buttons_wc/secondary_600x88_up_plain.webp'); }
+  #stage .btn.info { --wc-default: url('skins/lineart/buttons_wc/info_208x88_up_plain.webp'); }
+  #stage .btn.wheat { --wc-default: url('skins/lineart/buttons_wc/wheat_600x88_up_plain.webp'); }
+  #stage .btn.dark { --wc-default: url('skins/lineart/buttons_wc/dark_600x88_up_plain.webp'); }
+  #stage .btn.quiet { --wc-default: url('skins/lineart/buttons_wc/quiet_208x88_up_plain.webp'); }
+  #stage .btn.room-tab { --wc-default: url('skins/lineart/buttons_wc/secondary_208x88_up_plain.webp'); color: #2A2118; }
+  #stage .btn.room-tab > .abs { background: #8A5A32 !important; border-radius: 50% 45% 55% 40% / 60% 40% 60% 40% !important; top: 61px !important; height: 4px !important; }
 </style>
 </head>
 <body>
@@ -90,6 +114,8 @@
 <script src="pet_rig_config.js"></script>
 <script src="pet_art_meta.js"></script>
 <script src="pet_stage.js"></script>
+<script src="watercolor_manifest.js"></script>
+<script src="watercolor_buttons.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
