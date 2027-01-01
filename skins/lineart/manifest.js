@@ -20,7 +20,9 @@ window.SKINS.lineart = {
   // UIUX v0.9 線稿（tools/gen_art_v09.py 從 uiux/tools/gen.py 的 ART 抽出）：小物 8 張（wf15e）、房間圖示 6 張（wf18）
   art: { bamboo_chair: 'art_bamboo_chair.svg', bell_ball: 'art_bell_ball.svg', bento: 'art_bento.svg', blue_socks: 'art_blue_socks.svg', bow_clip: 'art_bow_clip.svg', clothesline: 'art_clothesline.svg', cushion: 'art_cushion.svg', doghouse: 'art_doghouse.svg', flower_bed: 'art_flower_bed.svg', flower_curtain: 'art_flower_curtain.svg', garden_gate: 'art_garden_gate.svg', hanger: 'art_hanger.svg', knit_hat: 'art_knit_hat.svg', lucky_collar: 'art_lucky_collar.svg', nutrition_bowl: 'art_nutrition_bowl.svg', osmanthus: 'art_osmanthus.svg', pink_bib: 'art_pink_bib.svg', pinwheel: 'art_pinwheel.svg', raincoat: 'art_raincoat.svg', red_bandana: 'art_red_bandana.svg', red_lantern: 'art_red_lantern.svg', round_pond: 'art_round_pond.svg', round_table: 'art_round_table.svg', sleep_pad: 'art_sleep_pad.svg', stone_path: 'art_stone_path.svg', straw_hat: 'art_straw_hat.svg', striped_vest: 'art_striped_vest.svg', tang_jacket: 'art_tang_jacket.svg', twinkle_cape: 'art_twinkle_cape.svg', warm_lamp: 'art_warm_lamp.svg', water_bowl: 'art_water_bowl.svg', window_plant: 'art_window_plant.svg' },   // tools/gen_art_v09.py 自動寫入
   // 方塊底色（格子內極淡色，可省略）；顯示尺寸建議見 README
-  tileCellTint: { mini_puffs: '#FFF7F4', feed_leaf: '#F5FBF6', bone_heart_plush: '#FFFCEF', squeaky_ball: '#F4F7FE', towel: '#F7F3FC' },
+  assetVersion: 'tiles-v1',
+  versionedAssets: ['tile_mini_puffs.png', 'tile_feed_leaf.png', 'tile_bone_heart_plush.png', 'tile_squeaky_ball.png', 'tile_towel.png', 'item_feed.png', 'item_toy.png'],
+  tileCellTint: { mini_puffs: '#FFF7F4', feed_leaf: '#F3F8FC', bone_heart_plush: '#FFFCEF', squeaky_ball: '#F2F8EA', towel: '#F7F3FC' },
   // v0.7.17（美術 art/shop_items）：涼涼毛巾／能量骨改水彩 PNG；原型依顯示尺寸挑最接近 2 倍的那張（game.js shopSrc）
   // v0.9.10（handoff §18.4）：bgLiving 改指向 AR-68 客廳背景 v2；bgLivingV1 保留舊 AR-01。AR-69 桃粉狗窩、AR-70 木桌邊緣為常駐獨立層。
   // v0.9.9（UIUX §14P／handoff §17）：雪月交付的 P0 真圖＋AR-64，從 art/ 原檔複製到 skins/lineart/v099/（原型資料夾內，GitHub Pages 只打包 prototype/ 也不會 404）

@@ -242,7 +242,7 @@ window.DESIGN.tuning = {
    "tiles": [
     "feed_leaf"
    ],
-   "tileArt": "專屬飼料圖案＝水彩綠葉（art/tiles/final/G_jiji_feed_leaf.png，已定）；關卡資料只寫 kind:feed，不綁圖案 id。",
+   "tileArt": "專屬飼料圖案＝藍色狗食碗飼料（art/tiles/final/G_jiji_feed_dog_bowl_blue.png，已定）；關卡資料只寫 kind:feed，不綁圖案 id。",
    "affection": 1,
    "use": {
     "stamina": 35
@@ -545,7 +545,7 @@ window.DESIGN.tuning = {
    "feed": "裝滿飯碗：飼料 {n} 個",
    "play": "陪小吉玩接球：{n} 回合",
    "clean": "大掃除：清 {n} 組",
-   "squeaky": "撿揪揪球：{n} 個",
+   "squeaky": "撿拔河繩：{n} 條",
    "towel": "疊小浴巾：{n} 條"
   },
   "station": {
@@ -1225,7 +1225,7 @@ window.DESIGN.tuning = {
    "mini_puffs": "小饅頭",
    "feed_leaf": "飼料",
    "bone_heart_plush": "骨頭布偶",
-   "squeaky_ball": "揪揪球",
+   "squeaky_ball": "拔河繩",
    "towel": "小浴巾"
   },
   "pause": {
@@ -3143,9 +3143,9 @@ window.DESIGN.tuning = {
     "ch": "G",
     "tile": "feed_leaf",
     "kind": "feed",
-    "badge": "葉",
+    "badge": "飼",
     "name": "飼料",
-    "art": "art/tiles/final/G_jiji_feed_leaf.png"
+    "art": "art/tiles/final/G_jiji_feed_dog_bowl_blue.png"
    },
    {
     "ch": "Y",
@@ -3153,15 +3153,15 @@ window.DESIGN.tuning = {
     "kind": "toy",
     "badge": "骨",
     "name": "骨頭布偶",
-    "art": "art/tiles/final/Y_jiji_toy_bone_heart.png"
+    "art": "art/tiles/final/Y_jiji_toy_bone_heart_joined.png"
    },
    {
     "ch": "B",
     "tile": "squeaky_ball",
     "kind": "toy",
-    "badge": "啾",
-    "name": "揪揪球",
-    "art": "art/tiles/final/B_jiji_squeaky_ball.png"
+    "badge": "繩",
+    "name": "拔河繩",
+    "art": "art/tiles/final/B_jiji_rope_tug.png"
    },
    {
     "ch": "O",
@@ -3169,7 +3169,7 @@ window.DESIGN.tuning = {
     "kind": "comfort",
     "badge": "巾",
     "name": "小浴巾",
-    "art": "art/tiles/final/O_jiji_towel.png"
+    "art": "art/tiles/final/O_jiji_towel_folded_rose.png"
    }
   ],
   "assets": {
@@ -3210,7 +3210,7 @@ window.DESIGN.tuning = {
      "feed": {
       "1x": "item_feed.png 120×120",
       "2x": "item_feed@2x.png 240×240",
-      "shows": "水彩綠葉"
+      "shows": "藍色狗食碗飼料"
      }
     },
     "shownAt": "補給彈窗 110 pt、連鎖動畫 72 pt（iPad 2x 用 @2x）。小浴巾不是獎勵物品，沒有圖示。",
@@ -3231,7 +3231,7 @@ window.DESIGN.tuning = {
     },
     "useThis": "目標卡實際顯示 52 pt（多個目標）／60 pt（單一目標）；iPad 2x＝104／120 px，一律用 *_120.png（再縮到 52 pt 對應的 104 px 也不糊）。36／72／108 只是備用。",
     "badge": "小圖不畫角標；角標由遊戲自己畫（位置依方塊角標規則；縮圖尺寸下的字級由 UIUX 定）。",
-    "note": "目標卡只有揪揪球、骨頭布偶、小浴巾三張縮圖；饅頭（snack）、飼料（feed）、玩具（toy）類目標用 items/ 的圖示。"
+    "note": "目標卡只有拔河繩、骨頭布偶、小浴巾三張縮圖；饅頭（snack）、飼料（feed）、玩具（toy）類目標用 items/ 的圖示。"
    },
    "checks": {
     "jamVsTowel": {
@@ -5220,7 +5220,7 @@ window.DESIGN.tuning = {
    "decision": "保留既有 vital.lowLine／lastLine 的字；「圖示＋一句」做成：小吉頭上的小圖示泡泡＋既有字幕。不新增字幕句子。",
    "iconBubble": {
     "where": "小吉頭上方的小圓泡泡（直徑 64 pt），不擋臉、不蓋棋盤",
-    "staminaIcon": "點心（小饅頭）或飼料（綠葉）小圖，items/ 現有",
+    "staminaIcon": "點心（小饅頭）或飼料（藍色狗食碗）小圖，items/ 現有",
     "moodIcon": "玩具（骨頭布偶）小圖",
     "motion": "0.3 秒淡入、停到條件解除、0.3 秒淡出；不閃、不紅、不震動、沒有警示音",
     "condition": "v0.7.18（UIUX #3）：該條 <20% 時出現（原本 ≤20%）；回到 >23%（+3 滯後）才消失。這樣體力「很低」（<20%）與泡泡出現的邊界完全對齊，剛好 20% 時不會出現「坐著喘＋泡泡」。字幕 vital.lastLine 仍是 ≤20%，不變。",

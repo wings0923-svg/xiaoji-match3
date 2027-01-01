@@ -621,7 +621,7 @@ window.DESIGN.levels = {
     {
      "speaker": "pet",
      "text": "汪汪！",
-     "action": "叼著揪揪球跑過來"
+     "action": "叼著拔河繩跑過來"
     },
     {
      "speaker": "player",

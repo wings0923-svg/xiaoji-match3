@@ -124,7 +124,7 @@ function resolveFor(id, items) {
 }
 
 // ---------------- 皮膚圖檔 ----------------
-const skinPath = (f) => SK.base + f;
+const skinPath = (f) => SK.base + f + (SK.assetVersion && SK.versionedAssets && SK.versionedAssets.includes(f) ? '?v=' + encodeURIComponent(SK.assetVersion) : '');
 // v0.7.17：商店道具若有多種尺寸的 PNG（manifest shopPng），挑最接近「顯示尺寸×2」的那張
 const shopSrc = (id, pt) => { const m = SK.shopPng && SK.shopPng[id]; if (m && pt) { const k = Object.keys(m).map(Number).sort((a, b) => Math.abs(a - 2 * pt) - Math.abs(b - 2 * pt))[0]; return skinPath(m[k]); } return skinPath(SK.shop[id]); };
 const artSrc = (id) => (SK.shopPng && SK.shopPng[id] && ['bento', 'water_bottle', 'cool_towel'].includes(id) ? shopSrc(id, 110) : SK.art && SK.art[id] ? skinPath(SK.art[id]) : SK.shop[id] ? skinPath(SK.shop[id]) : null);   // v0.9.9：劇情送禮格的便當／小水壺換真圖（AR-18／19）   // v0.9 線稿（小物、房間圖示）

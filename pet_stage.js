@@ -925,7 +925,7 @@
   function storyChars(o) {
     const ui = o.ui, HP = ui.layout.home, DPR = Math.min(window.devicePixelRatio || 1, 2);
     const SP = o.story || {};
-    const rules = SP.rules || [['發抖', 'shiver'], ['甩水|甩毛', 'shake'], ['低頭|聞', 'headDown'], ['叼著揪揪球', 'carryBall']];
+    const rules = SP.rules || [['發抖', 'shiver'], ['甩水|甩毛', 'shake'], ['低頭|聞', 'headDown'], ['叼著揪揪球|叼著拔河繩', 'carryBall']];
     const reduce = () => !!(o.reduce && o.reduce());
     const spd = () => (o.speed ? o.speed() : 1) || 1;
     const mk = () => { const cv = document.createElement('canvas'); cv.className = 'abs pet-stage story-char'; cv.dataset.name = 'story-chars';

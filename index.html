@@ -98,24 +98,24 @@
 <div id="portrait">請把 iPad 橫過來</div>
 <script src="config.js"></script>
 <script>
-  // 皮膚載入：CONFIG.skin 或 ?skin=名稱 → skins/<名稱>/manifest.js（用 script 標籤，file:// 可用）
+  // 皮膚載入：CONFIG.skin 或 ?skin=名稱 → skins/<名稱>/manifest.js?v=tiles-v1（用 script 標籤，file:// 可用）
   (function () {
     var m = /[?&]skin=([\w-]+)/.exec(location.search);
     if (m) CONFIG.skin = m[1];
-    document.write('<script src="skins/' + CONFIG.skin + '/manifest.js"><\/script>');
+    document.write('<script src="skins/' + CONFIG.skin + '/manifest.js?v=tiles-v1"><\/script>');
   })();
 </script>
-<script src="data/levels.js"></script>
-<script src="data/tuning.js"></script>
+<script src="data/levels.js?v=tiles-v1"></script>
+<script src="data/tuning.js?v=tiles-v1"></script>
 <script src="data/affection.js"></script>
 <script src="data/tired.js"></script>
 <script src="tuning_merge.js"></script>
 <script src="engine.js"></script>
 <script src="pet_rig_config.js"></script>
 <script src="pet_art_meta.js"></script>
-<script src="pet_stage.js"></script>
+<script src="pet_stage.js?v=tiles-v1"></script>
 <script src="watercolor_manifest.js"></script>
 <script src="watercolor_buttons.js"></script>
-<script src="game.js"></script>
+<script src="game.js?v=tiles-v1"></script>
 </body>
 </html>
