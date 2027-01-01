@@ -49,7 +49,7 @@ function defaultSave() {
   return { v: 1, unlocked: 0, cleared: {}, affection: 0, cabinet: { snack: 0, feed: 0, toy: 0 }, inventory: {},
     furniture: [], actions: [], outfits: [], locations: [], convRemainder: { snack: 0, feed: 0, toy: 0 }, tutorialDone: {},
     seenHomeFirst: false, seenPatHint: false, storySeen: {}, pat: { day: '', count: 0 }, tiredStreak: {}, resume: null,
-    settings: { sound: true, music: true, autoHint: C.hints.autoHint, badges: true, autoSnack: ECON.autoSnackDefault, mirror: false },
+    settings: { sound: true, music: true, autoHint: C.hints.autoHint, badges: false, autoSnack: ECON.autoSnackDefault, mirror: false },
     dialogSeen: {}, pendingDialogs: [],
     coins: ECON.coins.startBalance || 0, owned: [], seenShopHint: false, keepNoteFor: '',
     unlockedFeatures: [], featureGiftsGiven: {}, tutorialsSeen: [], pendingGifts: [], practiceTopUps: {}, wearing: null };
@@ -59,8 +59,14 @@ function defaultSave() {
 }
 let S, SAVED_RAW = null;
 try { SAVED_RAW = JSON.parse(localStorage.getItem(C.save.key) || 'null'); S = Object.assign(defaultSave(), SAVED_RAW || {}); } catch (e) { S = defaultSave(); }
-// 設定六項（UIUX §3.8）：音效、音樂、自動提示、色盲角標、自動給點心預設開；棋盤放左邊預設關
-S.settings = Object.assign({ sound: true, music: true, autoHint: C.hints.autoHint, badges: true, autoSnack: ECON.autoSnackDefault, mirror: false }, S.settings || {});
+// 設定六項（UIUX §3.8）：音效、音樂、自動提示、自動給點心預設開；色盲角標、棋盤放左邊預設關
+S.settings = Object.assign({ sound: true, music: true, autoHint: C.hints.autoHint, badges: false, autoSnack: ECON.autoSnackDefault, mirror: false }, S.settings || {});
+// 成品方塊預設不顯示中文角標；舊存檔只關閉一次，之後保留玩家自己的選擇，其他進度不動。
+const migrateBadgesOff = !(SAVED_RAW && SAVED_RAW.settings && SAVED_RAW.settings.badgesOffMigrated === true);
+if (migrateBadgesOff) {
+  S.settings.badges = false;
+  S.settings.badgesOffMigrated = true;
+}
 if (!S.dialogSeen) S.dialogSeen = {};
 if (!S.pendingDialogs) S.pendingDialogs = [];
 if (!S.outfits) S.outfits = [];
@@ -91,6 +97,13 @@ if (!Array.isArray(S.pendingGifts)) S.pendingGifts = [];
 if (!S.practiceTopUps || typeof S.practiceTopUps !== 'object') S.practiceTopUps = {};
 ['firstShopGiftGiven', 'firstShopGiftAcked', 'firstShopGiftTaught', 'firstShopGiftDeferred', 'seenPreHint'].forEach((k) => delete S[k]);
 function save() { try { localStorage.setItem(C.save.key, JSON.stringify(S)); } catch (e) { /* 私密模式等 */ } }
+if (SAVED_RAW && migrateBadgesOff) {
+  // 只寫回這次角標遷移，保留原本存檔的其他欄位；其餘舊遷移仍沿用原本的儲存時機。
+  try {
+    const migrated = Object.assign({}, SAVED_RAW, { settings: Object.assign({}, SAVED_RAW.settings || {}, { badges: false, badgesOffMigrated: true }) });
+    localStorage.setItem(C.save.key, JSON.stringify(migrated));
+  } catch (e) { /* 私密模式等 */ }
+}
 
 // ---------------- 文案：全面讀 tuning.uiCopy（占位符 {n}{item}{pet}{player}） ----------------
 const UC = D.tuning.uiCopy || {};
