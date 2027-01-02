@@ -4,6 +4,7 @@
  * ========================================================================= */
 (function () {
 'use strict';
+window.__dlgButton = (label, o) => button(label, o);
 const C = window.CONFIG, E = window.Engine, SK = window.SKINS[C.skin], D = window.DESIGN, TM = window.TuningMerge;
 const L0 = C.layout, COL = C.colors;
 // v0.7.15：方塊對照表唯一來源＝tuning.tiles.list（ch、tile、kind、badge、name）；缺欄位或沒有對應圖就直接報錯
@@ -726,22 +727,24 @@ function playStory(lines, opt, done) {
   if (!lines || !lines.length || (NOSTORY && !opt.force)) { done(false); return; }
   screen = 'story'; clearStage();
   const root = el('div', { cls: 'layer' }); stage.appendChild(root); fadeIn(root);
-  storyBackground(root, opt.scene || 'home');
+  // 方案 A 對話插圖（預覽）：有該段插圖時，整張插圖當背景，對話框改水彩說話面板；沒有插圖的段落維持原本畫面
+  const DA = opt.seg && dialogArtHas(opt.seg) ? dialogArtShow(root, opt.seg) : null;
+  if (!DA) storyBackground(root, opt.scene || 'home');
   root.appendChild(textEl(opt.title || '', 383, 40, 600, 32, { color: '#5A4C3C' }));
   // UIUX v0.9（wf10a／b／c／d）：對話框 183,200,1000×240（5 pt 框、r28）；說話人晶片 223,220,160×56（媽媽深綠、小吉深藍、旁白深褐）；
   // 台詞 56 pt 置中 y≈360；進度點 y=410、r=11、間距 44；story.tapToContinue 28 pt y=468；動作字不顯示（只給美術）
   // UIUX v0.9.8／v0.9.8a：劇情格換真圖——媽媽 mom_smile 408 pt、小吉 front_idle（真實比例 0.53），外框中心 x=340／900，腳底 y=920（wf10a–d）
-  const chars = storyChars(root);
+  const chars = DA ? dialogArtChars() : storyChars(root);
   const mama = chars.mama, pet = chars.pet;
-  if (!['park', 'street'].includes(opt.scene || 'home')) livingTableEdge(root);   // v0.9.10 AR-70 前景（只在客廳劇情格）
-  const card = el('div', { cls: 'card', style: box(183, 200, 1000, 240, { borderWidth: '5px', borderRadius: '28px', boxSizing: 'border-box' }) }); root.appendChild(card);
-  const tag = el('div', { cls: 'abs', style: box(35, 15, 160, 56, { background: COL.primary, color: '#fff', borderRadius: '14px', border: '3px solid #2A2118', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '32px', fontWeight: 'bold', boxSizing: 'border-box' }) });
-  card.appendChild(tag);
-  const txt = el('div', { cls: 'abs', style: box(30, 76, 930, 112, { display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: px(C.story.textPt), fontWeight: 'bold', whiteSpace: 'pre-line', lineHeight: '1.05' }) }); card.appendChild(txt);
+  if (!DA && !['park', 'street'].includes(opt.scene || 'home')) livingTableEdge(root);   // v0.9.10 AR-70 前景（只在客廳劇情格）
+  const card = DA ? DA.card : el('div', { cls: 'card', style: box(183, 200, 1000, 240, { borderWidth: '5px', borderRadius: '28px', boxSizing: 'border-box' }) }); if (!DA) root.appendChild(card);
+  const tag = DA ? DA.tag : el('div', { cls: 'abs', style: box(35, 15, 160, 56, { background: COL.primary, color: '#fff', borderRadius: '14px', border: '3px solid #2A2118', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '32px', fontWeight: 'bold', boxSizing: 'border-box' }) });
+  if (!DA) card.appendChild(tag);
+  const txt = DA ? DA.txt : el('div', { cls: 'abs', style: box(30, 76, 930, 112, { display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: px(C.story.textPt), fontWeight: 'bold', whiteSpace: 'pre-line', lineHeight: '1.05' }) }); if (!DA) card.appendChild(txt);
   const act = el('div', { style: { display: 'none' } }); card.appendChild(act);
-  const dots = el('div', { cls: 'abs', style: { left: '0', width: '990px', top: '194px', display: 'flex', gap: '22px', justifyContent: 'center' } }); card.appendChild(dots);
+  const dots = DA ? DA.dots : el('div', { cls: 'abs', style: { left: '0', width: '990px', top: '194px', display: 'flex', gap: '22px', justifyContent: 'center' } }); if (!DA) card.appendChild(dots);
   lines.forEach(() => dots.appendChild(el('div', { style: { width: '22px', height: '22px', borderRadius: '50%', border: '4px solid #2A2118', background: '#fff', boxSizing: 'border-box' } })));
-  const foot = textEl('', 283, 440, 800, 36, { color: '#5A4C3C' }); root.appendChild(foot);
+  const foot = DA ? DA.foot : textEl('', 283, 440, 800, 36, { color: '#5A4C3C' }); if (!DA) root.appendChild(foot);
   let i = -1, finished = false, shownAt = 0, confirmOpen = false;
   if (opt.skippable !== false && C.story.skipEnabled) root.appendChild(button(U('storySkip.button'), { kind: 'quiet', x: 1134, y: 24, w: 208, h: 88, font: 40, name: 'story-skip', always: true, onTap: () => askSkip() }));
   root.appendChild(homeButton(() => { finished = true; showHome(); }));
@@ -752,6 +755,7 @@ function playStory(lines, opt, done) {
     advance();
   });
   function finish(skipped) { if (finished) return; finished = true; done(skipped); }
+  if (DA) { const nb = root.querySelector('[data-name="dialog-next"]'); if (nb) nb.__dlgAdvance = () => { if (confirmOpen) return; if (performance.now() - shownAt < C.story.minFrameSec * 1000) return; advance(); }; }
   function askSkip() {
     if (i >= lines.length - 1 || opt.noConfirm) { finish(true); return; }   // 最後一格、或自願重看（回想）不再問
     confirmOpen = true;
@@ -773,12 +777,15 @@ function playStory(lines, opt, done) {
     shownAt = performance.now();
     const ln = lines[i];
     const t = fillNames(ln.text);
-    [...dots.children].forEach((d, k) => { d.style.background = k === i ? '#2A2118' : '#fff'; });
-    foot.textContent = U('story.tapToContinue').replace('{n}', i + 1).replace('{n}', lines.length);
+    [...dots.children].forEach((d, k) => { d.style.background = k === i ? (DA ? '#5A4C3C' : '#2A2118') : '#fff'; });
+    if (DA) { foot.textContent = '第 ' + (i + 1) + ' / ' + lines.length + ' 句'; DA.setNext(i >= lines.length - 1); }
+    else foot.textContent = U('story.tapToContinue').replace('{n}', i + 1).replace('{n}', lines.length);
     chars.reset();
     const who = ln.speaker === 'narrator' ? U('labels.speakerNarrator') : C.story.names[ln.speaker];
-    tag.innerHTML = ''; tag.style.background = ln.speaker === 'pet' ? '#1F3FA8' : ln.speaker === 'narrator' ? '#4A3F36' : COL.primary;
-    tag.appendChild(el('span', { text: who }));
+    tag.innerHTML = '';
+    if (DA) DA.setSpeaker(ln.speaker, who);
+    else { tag.style.background = ln.speaker === 'pet' ? '#1F3FA8' : ln.speaker === 'narrator' ? '#4A3F36' : COL.primary;
+    tag.appendChild(el('span', { text: who })); }
     txt.textContent = wrapLine(t, C.story.charsPerLine);
     // v0.9.9 劇情姿勢（UIUX §14P／handoff §17.2）：依這一格的 action 選 AR-07／08／09／15／16；有姿勢時不疊 bob／jump
     const pose = chars.setFrame ? chars.setFrame(ln, i, lines) : null;
@@ -787,7 +794,8 @@ function playStory(lines, opt, done) {
     if (ln.speaker === 'narrator') chars.setPet(petFaceFor(ln));
     txt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     giftEl.style.display = 'none';
-    if (opt.giftFrame === i && opt.giftItem) { showGift(opt.giftItem); if (opt.giftItem !== 'bento' && chars.setMom) chars.setMom('gift'); }   // 媽媽 v4：劇情送禮那一格用整張「送禮物盒」姿勢（便當用送便當姿勢）
+    if (DA && opt.giftFrame === i && opt.giftItem) giftEl.style.display = 'none';   // 插圖版：道具已畫在插圖裡，不再疊圖卡
+    else if (opt.giftFrame === i && opt.giftItem) { showGift(opt.giftItem); if (opt.giftItem !== 'bento' && chars.setMom) chars.setMom('gift'); }   // 媽媽 v4：劇情送禮那一格用整張「送禮物盒」姿勢（便當用送便當姿勢）
     if (opt.onFrame) opt.onFrame(i);
   }
   // UIUX v0.9 劇情裡遞道具的那一格（wf10c／wf10d）。出門用品／長久好物：圖卡 600,690,130×130（底 #FFF1CC、r24、圖 110 pt @610,700）
@@ -835,7 +843,7 @@ function startLevel(idx, opts) {
   const replayOk = lv.storyReplayOnRetry === true;
   if (!opts.noStory && lv.storyIntro && (!S.storySeen[key] || (replayOk && opts.retry)) && !NOSTORY) {
     const sc = (C.story.scene[lv.id] || {}).intro || 'home';
-    playStory(lv.storyIntro, { scene: sc, title: U('story.introTag') + '　' + levelTitle(lv), skippable: lv.storySkip !== false, giftFrame: sg.giftFrame, giftItem: sg.giftItem, onFrame: sg.onFrame },
+    playStory(lv.storyIntro, { seg: lv.id + '_intro', scene: sc, title: U('story.introTag') + '　' + levelTitle(lv), skippable: lv.storySkip !== false, giftFrame: sg.giftFrame, giftItem: sg.giftItem, onFrame: sg.onFrame },
       (skipped) => { S.storySeen[key] = true; save(); sg.finish(skipped); go(); });
   } else go();
 }
@@ -2479,13 +2487,13 @@ function levelComplete() {
     // 章末（L10／L20／L30 的 storyMilestone）：關後劇情之後、獎勵之前播一次
     const toReward = () => {
       const mk = lv.id + ':milestone';
-      if (lv.storyMilestone && !S.storySeen[mk] && !NOSTORY) playStory(lv.storyMilestone, { scene: 'home', title: U('storyRecall.milestone') + '　' + levelTitle(lv), skippable: lv.storySkip !== false, giftFrame: sgM.giftFrame, giftItem: sgM.giftItem, onFrame: sgM.onFrame },
+      if (lv.storyMilestone && !S.storySeen[mk] && !NOSTORY) playStory(lv.storyMilestone, { seg: lv.id + '_ms', scene: 'home', title: U('storyRecall.milestone') + '　' + levelTitle(lv), skippable: lv.storySkip !== false, giftFrame: sgM.giftFrame, giftItem: sgM.giftItem, onFrame: sgM.onFrame },
         (skipped) => { S.storySeen[mk] = true; save(); sgM.finish(skipped); toReward0(); });
       else toReward0();
     };
     if (lv.storyOutro && !S.storySeen[key] && !NOSTORY) {
       const sc = (C.story.scene[lv.id] || {}).outro || 'home';
-      playStory(lv.storyOutro, { scene: sc, title: U('story.outroTag') + '　' + levelTitle(lv), skippable: lv.storySkip !== false, giftFrame: sgO.giftFrame, giftItem: sgO.giftItem, onFrame: sgO.onFrame },
+      playStory(lv.storyOutro, { seg: lv.id + '_outro', scene: sc, title: U('story.outroTag') + '　' + levelTitle(lv), skippable: lv.storySkip !== false, giftFrame: sgO.giftFrame, giftItem: sgO.giftItem, onFrame: sgO.onFrame },
         (skipped) => { S.storySeen[key] = true; save(); sgO.finish(skipped); toReward(); });
     } else toReward();
   });
@@ -3268,7 +3276,7 @@ function playRecall(idx, which) {
   const lv = LEVELS[idx], lines = which === 'intro' ? lv.storyIntro : which === 'milestone' ? lv.storyMilestone : lv.storyOutro;
   const sc = (C.story.scene[lv.id] || {})[which] || 'home';
   // 自願重看：保留跳過與回家，不出確認窗；不改任何存檔（不重複發獎勵）
-  playStory(lines, { scene: sc, title: (which === 'intro' ? U('storyRecall.intro') : which === 'milestone' ? U('storyRecall.milestone') : U('storyRecall.outro')) + '　' + levelTitle(lv), noConfirm: true, force: true }, () => recallScreen(idx));
+  playStory(lines, { seg: lv.id + '_' + (which === 'milestone' ? 'ms' : which), scene: sc, title: (which === 'intro' ? U('storyRecall.intro') : which === 'milestone' ? U('storyRecall.milestone') : U('storyRecall.outro')) + '　' + levelTitle(lv), noConfirm: true, force: true }, () => recallScreen(idx));
 }
 
 // =========================================================================
